@@ -16,6 +16,7 @@ const widgetMappings = {
   kubernetes: dynamic(() => import("components/widgets/kubernetes/kubernetes")),
   stocks: dynamic(() => import("components/widgets/stocks/stocks")),
   uoworldclock: dynamic(() => import("components/widgets/uoworldclock/uoworldclock")),
+  uogptquota: dynamic(() => import("components/widgets/uogptquota/uogptquota")),
 };
 
 export default function Widget({ widget, style }) {

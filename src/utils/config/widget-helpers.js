@@ -26,6 +26,11 @@ export async function widgetsFromConfig() {
   return widgetsArray;
 }
 
+// Options only the server reads, per widget type: they can name private accounts.
+const SERVER_ONLY_OPTIONS = {
+  uogptquota: ["accounts"],
+};
+
 export async function cleanWidgetGroups(widgets) {
   return widgets.filter((widget) => widget?.options?.enabled !== false).map((widget, index) => {
     const sanitizedOptions = { ...widget.options };
@@ -37,6 +42,10 @@ export async function cleanWidgetGroups(widgets) {
       if (optionKeys.includes(pO)) {
         delete sanitizedOptions[pO];
       }
+    });
+
+    (SERVER_ONLY_OPTIONS[widget.type] ?? []).forEach((option) => {
+      delete sanitizedOptions[option];
     });
 
     // delete url from the sanitized options if the widget is not a search or glances widget
@@ -60,6 +69,11 @@ export async function getPrivateWidgetOptions(type, widgetIndex) {
   const privateOptions =
     widgets.map((widget) => {
       const { index, url, username, password, key, apiKey } = widget.options;
+      const serverOnly = Object.fromEntries(
+        (SERVER_ONLY_OPTIONS[widget.type] ?? [])
+          .filter((option) => option in widget.options)
+          .map((option) => [option, widget.options[option]]),
+      );
 
       return {
         type: widget.type,
@@ -70,6 +84,7 @@ export async function getPrivateWidgetOptions(type, widgetIndex) {
           password,
           key,
           apiKey,
+          ...serverOnly,
         },
       };
     }) || {};

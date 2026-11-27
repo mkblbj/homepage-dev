@@ -63,6 +63,24 @@ describe("utils/config/widget-helpers", () => {
     expect(cleaned[2].options.apiKey).toBeUndefined();
   });
 
+  it("keeps the GPT quota card's account list on the server", async () => {
+    const cleaned = await cleanWidgetGroups([
+      { type: "uogptquota", options: { index: 0, url: "http://cpr", apiKey: "k", accounts: ["me@example.com"] } },
+      { type: "something", options: { index: 1, accounts: ["visible"] } },
+    ]);
+    expect(cleaned[0].options.accounts).toBeUndefined();
+    expect(cleaned[1].options.accounts).toEqual(["visible"]);
+
+    fs.readFile.mockResolvedValueOnce("ignored");
+    yaml.load.mockReturnValueOnce([
+      { uogptquota: { url: "http://cpr", apiKey: "k", accounts: ["me@example.com"] } },
+      { something: { url: "http://y", accounts: ["nope"] } },
+    ]);
+    const all = await getPrivateWidgetOptions();
+    expect(all[0].options.accounts).toEqual(["me@example.com"]);
+    expect(all[1].options).not.toHaveProperty("accounts");
+  });
+
   it("cleanWidgetGroups omits widgets explicitly disabled in config", async () => {
     const cleaned = await cleanWidgetGroups([
       { type: "greeting", options: { index: 0, text: "hello" } },
