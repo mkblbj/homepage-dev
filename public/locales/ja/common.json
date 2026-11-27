@@ -1832,7 +1832,6 @@
         "totalCost": "累計費用（API換算）",
         "totalCostSince": "CPR の記録 · {{date}} から",
         "totalCostSource": "CPR の記録",
-        "costNote": "費用は API 単価で換算した参考値です。サブスクの請求額ではありません。",
-        "openCpr": "CPR を開く"
+        "costNote": "費用は API 単価で換算した参考値です。サブスクの請求額ではありません。"
     }
 }

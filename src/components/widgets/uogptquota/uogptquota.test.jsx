@@ -132,10 +132,8 @@ describe("components/widgets/uogptquota", () => {
     expect(panel).toHaveTextContent("uogptquota.forecast");
     expect(panel).toHaveTextContent("uogptquota.forecastTokens");
     expect(within(panel).getByText("uogptquota.totalCostSince")).toBeInTheDocument();
-    expect(within(panel).getByRole("link", { name: "uogptquota.openCpr" })).toHaveAttribute(
-      "href",
-      "http://cpr.example/",
-    );
+    // no way into CPR from the homepage, even when an older config still sets href
+    expect(within(panel).queryByRole("link")).not.toBeInTheDocument();
 
     fireEvent.click(within(panel).getByRole("button", { name: "uogptquota.refresh" }));
     expect(mutate).toHaveBeenCalled();
@@ -153,13 +151,12 @@ describe("components/widgets/uogptquota", () => {
     expect(screen.queryByRole("region", { name: "uogptquota.detailTitle" })).not.toBeInTheDocument();
   });
 
-  it("hides the CPR link when no href is configured and explains a missing forecast", () => {
+  it("explains a missing forecast", () => {
     const data = summary({ week: { ...summary().week, forecastTokens: null, forecastUsd: null } });
     const { container } = renderCard({ data });
     fireEvent.click(strip(container));
 
     const panel = screen.getByRole("region", { name: "uogptquota.detailTitle" });
-    expect(within(panel).queryByRole("link")).not.toBeInTheDocument();
     expect(within(panel).getByText("uogptquota.forecastNone")).toBeInTheDocument();
   });
 });

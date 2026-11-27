@@ -1818,7 +1818,6 @@
         "totalCost": "累计费用（按 API 价折算）",
         "totalCostSince": "CPR 记录 · {{date}} 起",
         "totalCostSource": "CPR 记录",
-        "costNote": "费用是按 API 单价折算的参考值，不是订阅账单。",
-        "openCpr": "打开 CPR"
+        "costNote": "费用是按 API 单价折算的参考值，不是订阅账单。"
     }
 }

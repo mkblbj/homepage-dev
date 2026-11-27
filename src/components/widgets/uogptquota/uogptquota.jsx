@@ -1,7 +1,7 @@
 import classNames from "classnames";
 import { useTranslation } from "next-i18next/pages";
 import { useEffect, useRef, useState } from "react";
-import { LuArrowUpRight, LuChevronDown, LuGauge, LuRefreshCw, LuTriangleAlert } from "react-icons/lu";
+import { LuChevronDown, LuGauge, LuRefreshCw, LuTriangleAlert } from "react-icons/lu";
 import useSWR from "swr";
 
 import {
@@ -99,21 +99,21 @@ function Strip({ data, error, open, onToggle, now, t, locale, timeZone }) {
       aria-label={t("uogptquota.openDetail")}
       onClick={onToggle}
       className={classNames(
-        "uogptquota-strip w-full flex-col gap-1 rounded-xl px-3.5 py-2 text-left",
+        "uogptquota-strip @container w-full flex-col gap-1 rounded-xl px-3.5 py-2 text-left",
         "border border-theme-400/30 dark:border-white/10 bg-theme-100/30 dark:bg-white/[0.045]",
         "hover:bg-theme-100/50 dark:hover:bg-white/[0.08] transition-colors",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300",
       )}
     >
       <span className="flex w-full items-center justify-between gap-3">
-        <span className="flex items-center gap-1.5">
+        <span className="flex shrink-0 items-center gap-1.5">
           <LuGauge className="h-[15px] w-[15px] text-blue-500 dark:text-blue-300" aria-hidden="true" />
           <span className={classNames("text-[12.5px] font-semibold tracking-wide", TEXT.primary)}>
             {t("uogptquota.title")}
           </span>
-          <span className={classNames("text-[11.5px]", TEXT.muted)}>{t("uogptquota.weekly")}</span>
+          <span className={classNames("hidden text-[11.5px] @sm:inline", TEXT.muted)}>{t("uogptquota.weekly")}</span>
         </span>
-        <span className="flex items-center gap-1.5 text-[11.5px]">
+        <span className="flex min-w-0 items-center gap-1.5 text-[11.5px]">
           <StatusLine data={data} error={error} now={now} t={t} locale={locale} timeZone={timeZone} />
           <LuChevronDown
             className={classNames("h-3.5 w-3.5 transition-transform", TEXT.muted, open && "rotate-180")}
@@ -127,7 +127,7 @@ function Strip({ data, error, open, onToggle, now, t, locale, timeZone }) {
       )}
 
       {accounts.length > 0 && (
-        <span className="flex w-full flex-col gap-1">
+        <span className="grid w-full grid-cols-[fit-content(96px)_minmax(40px,1fr)_auto_auto] items-center gap-x-2.5 gap-y-1">
           {accounts.map((account, index) => {
             const tone = TONE_CLASSES[stale ? "muted" : toneFor(account)];
             return (
@@ -135,7 +135,7 @@ function Strip({ data, error, open, onToggle, now, t, locale, timeZone }) {
                 // accounts carry no ids on purpose; their order is stable between refreshes
                 // eslint-disable-next-line react/no-array-index-key
                 key={index}
-                className="grid w-full grid-cols-[78px_minmax(0,1fr)_44px_140px] items-center gap-2.5"
+                className="contents"
               >
                 <span className={classNames("truncate text-xs", TEXT.secondary)}>{accountName(account, index, t)}</span>
                 <Bar account={account} stale={stale} className="h-1.5" />
@@ -152,8 +152,13 @@ function Strip({ data, error, open, onToggle, now, t, locale, timeZone }) {
       )}
 
       {data && (
-        <span className={classNames("flex w-full items-center gap-2.5 text-[11.5px] tabular-nums", TEXT.muted)}>
-          <span>
+        <span
+          className={classNames(
+            "flex w-full flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] tabular-nums",
+            TEXT.muted,
+          )}
+        >
+          <span className="whitespace-nowrap">
             {t("uogptquota.thisWeek")}{" "}
             <span className={classNames("font-medium", TEXT.primary)}>
               {formatTokens(data.week?.totalTokens, locale)}
@@ -161,14 +166,14 @@ function Strip({ data, error, open, onToggle, now, t, locale, timeZone }) {
             {t("uogptquota.tok")} ·{" "}
             <span className={classNames("font-medium", TEXT.primary)}>{formatUsd(data.week?.costUsd, locale)}</span>
           </span>
-          <span aria-hidden="true" className="h-[11px] w-px bg-theme-400/40 dark:bg-white/20" />
-          <span>
+          <span aria-hidden="true" className="hidden h-[11px] w-px bg-theme-400/40 @sm:block dark:bg-white/20" />
+          <span className="whitespace-nowrap">
             {t("uogptquota.total")}{" "}
             <span className={classNames("font-medium", TEXT.primary)}>{formatTokens(data.total?.tokens, locale)}</span>{" "}
             {t("uogptquota.tok")} ·{" "}
             <span className={classNames("font-medium", TEXT.primary)}>{formatUsd(data.total?.costUsd, locale)}</span>
           </span>
-          <span className="ml-auto">{t("uogptquota.apiEquivalent")}</span>
+          <span className="ml-auto hidden whitespace-nowrap @md:inline">{t("uogptquota.apiEquivalent")}</span>
         </span>
       )}
     </button>
@@ -224,7 +229,7 @@ function Stat({ label, value, children }) {
   );
 }
 
-function Detail({ data, error, isValidating, onRefresh, href, now, t, locale, timeZone }) {
+function Detail({ data, error, isValidating, onRefresh, now, t, locale, timeZone }) {
   const stale = Boolean(error);
   const week = data?.week ?? {};
   const total = data?.total ?? {};
@@ -350,19 +355,8 @@ function Detail({ data, error, isValidating, onRefresh, href, now, t, locale, ti
         </div>
       </div>
 
-      <footer className="flex items-end justify-between gap-3 border-t border-theme-400/20 dark:border-white/[0.08] pt-3">
+      <footer className="border-t border-theme-400/20 dark:border-white/[0.08] pt-3">
         <p className={classNames("m-0 text-[11px] leading-relaxed", TEXT.muted)}>{t("uogptquota.costNote")}</p>
-        {href && (
-          <a
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex shrink-0 items-center gap-1 py-1.5 text-xs text-blue-600 hover:text-blue-700 dark:text-blue-300 dark:hover:text-blue-200"
-          >
-            {t("uogptquota.openCpr")}
-            <LuArrowUpRight className="h-3 w-3" aria-hidden="true" />
-          </a>
-        )}
       </footer>
     </section>
   );
@@ -419,7 +413,6 @@ export default function UoGptQuota({ options }) {
           error={error}
           isValidating={isValidating}
           onRefresh={() => mutate()}
-          href={options.href}
           now={now}
           t={t}
           locale={locale}

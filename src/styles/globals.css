@@ -100,9 +100,12 @@ dialog ::-webkit-scrollbar {
 }
 
 /*
-  GPT quota card (uogptquota). Wide screens: a column of its own left of the centred header
+  GPT quota card (uogptquota). From 1024px: a column of its own left of the header's centre block
   (greeting, sale reminder, clocks), mirrored by an empty column on the right so the clocks stay
-  centred. Narrower screens: a small pill on its own row above the sale reminder and clocks.
+  centred. Both side columns take half of what the centre (min 560px; the clocks are ~540px) and
+  the two 24px gaps leave, between 340px and 520px. Where half is under 340px the card keeps
+  340px and the mirror gets only the rest, so the clocks sit a little right of centre rather than
+  the card turning into a pill. Below 1024px: a small pill on its own row above the sale reminder.
 */
 .uogptquota-strip {
   display: none;
@@ -120,14 +123,15 @@ dialog ::-webkit-scrollbar {
   margin-top: 0.375rem;
 }
 
-@media (min-width: 1760px) {
+@media (min-width: 1024px) {
   #widgets-wrap:has(> .information-widget-uogptquota) {
     display: grid;
-    grid-template-columns: 520px minmax(0, 1fr) 520px;
+    --uogptquota-side: clamp(340px, calc((100% - 608px) / 2), 520px);
+    grid-template-columns: var(--uogptquota-side) minmax(560px, 1fr) minmax(0, var(--uogptquota-side));
     /* the card is taller than greeting + clocks: the outer 1fr rows take the difference,
        so the centre block stays together and vertically centred beside the card */
     grid-template-rows: 1fr auto auto 1fr;
-    column-gap: 32px;
+    column-gap: 24px;
     align-items: center;
   }
 

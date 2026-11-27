@@ -1832,7 +1832,6 @@
         "totalCost": "Total cost (API-equivalent)",
         "totalCostSince": "CPR records · since {{date}}",
         "totalCostSource": "CPR records",
-        "costNote": "Costs are estimates at API prices, not the subscription bill.",
-        "openCpr": "Open CPR"
+        "costNote": "Costs are estimates at API prices, not the subscription bill."
     }
 }
