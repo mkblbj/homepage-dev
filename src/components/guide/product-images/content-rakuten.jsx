@@ -1,5 +1,6 @@
-// The guide's text in both languages. Both follow the same structure, section by section, so the
-// page renders either from one layout. Edit the wording here; guide.jsx only lays it out.
+// The Rakuten tab's text in both languages: main-image and SKU-image rules. Both languages follow
+// the same structure, section by section; sections-rakuten.jsx lays them out. Section order and
+// anchors live in platforms.mjs.
 
 const URL_SCOPE = "https://navi-manual.faq.rakuten.net/rule/000012227#link-guideline2";
 const URL_PARTIAL = "https://navi-manual.faq.rakuten.net/rule/000010088";
@@ -20,22 +21,13 @@ function Ext({ href, children }) {
 }
 
 const zh = {
-  htmlLang: "zh-CN",
-  title: "乐天首图与 SKU 图判定指南",
-  ui: {
-    back: "UO Homepage",
-    crumb: "员工指南",
-    langNav: "语言",
-    toc: "目录",
-    official: "官方原文",
-    officialLinks: [
-      { href: URL_JUDGE, label: "判定说明与事例集" },
-      { href: URL_FAQ, label: "适用范围与问答" },
-      { href: URL_TEXT, label: "文字占比计算说明" },
-    ],
-  },
-  hero: {
-    eyebrow: "乐天市场 · 商品图片规范",
+  officialLinks: [
+    { href: URL_JUDGE, label: "判定说明与事例集" },
+    { href: URL_FAQ, label: "适用范围与问答" },
+    { href: URL_TEXT, label: "文字占比计算说明" },
+  ],
+  intro: {
+    title: "乐天首图与 SKU 图判定指南",
     lead: (
       <>
         <strong>商品首图和已设置的 SKU 图都要遵守这套规则。</strong>首图是 RMS 的「商品画像（1）」。SKU
@@ -333,22 +325,13 @@ const zh = {
 };
 
 const ja = {
-  htmlLang: "ja",
-  title: "楽天市場の商品画像判定ガイド",
-  ui: {
-    back: "UO Homepage",
-    crumb: "社内ガイド",
-    langNav: "言語",
-    toc: "目次",
-    official: "公式ページ",
-    officialLinks: [
-      { href: URL_JUDGE, label: "説明と事例集" },
-      { href: URL_FAQ, label: "対象範囲・違反時のQ&A" },
-      { href: URL_TEXT, label: "占有率の算出例" },
-    ],
-  },
-  hero: {
-    eyebrow: "楽天市場・商品画像登録ガイドライン",
+  officialLinks: [
+    { href: URL_JUDGE, label: "説明と事例集" },
+    { href: URL_FAQ, label: "対象範囲・違反時のQ&A" },
+    { href: URL_TEXT, label: "占有率の算出例" },
+  ],
+  intro: {
+    title: "楽天市場の商品画像判定ガイド",
     lead: (
       <>
         <strong>
@@ -672,8 +655,4 @@ const ja = {
   },
 };
 
-export const GUIDE_CONTENT = { zh, ja };
-
-// The order of the sections on the page and in the side navigation. Each id is also the anchor;
-// never "background": the site's global CSS pins #background as its fixed wallpaper layer.
-export const GUIDE_SECTIONS = ["checklist", "result", "symbols", "text", "border", "bg"];
+export const RAKUTEN_CONTENT = { zh, ja };

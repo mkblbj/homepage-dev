@@ -156,12 +156,12 @@
 }
 
 .heroInner {
-  padding-top: 48px;
-  padding-bottom: 40px;
+  padding-top: 44px;
+  padding-bottom: 0;
 }
 
 .eyebrow {
-  color: var(--ng);
+  color: var(--muted);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -1196,6 +1196,418 @@
   font-size: 13px;
 }
 
+/* ---- tabs: overview and one per marketplace ---- */
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 36px;
+  margin-top: 28px;
+}
+
+.page .tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 2px;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.page .tab:hover {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.page .tabActive {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.dot {
+  flex: none;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.tab .dot {
+  margin-right: 0;
+}
+
+.dot_rakuten {
+  background: #b91c1c;
+}
+
+.dot_amazon {
+  background: #c2410c;
+}
+
+/* ---- a marketplace tab's own intro, above its sections ---- */
+
+.intro {
+  padding: 22px 24px;
+  margin-bottom: -32px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.introTitle {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.introLead {
+  margin-top: 8px;
+  max-width: 780px;
+}
+
+.introNote {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.intro .scope {
+  margin-top: 16px;
+}
+
+/* ---- overview ---- */
+
+.recipeRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.recipeRow:last-child {
+  border-bottom: 0;
+}
+
+.recipeTitle {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.recipeText {
+  margin-top: 2px;
+  font-size: 15px;
+}
+
+.caution {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 14px 18px;
+  background: #fffbeb;
+  border: 1px solid var(--warn-line);
+  border-radius: 10px;
+  font-size: 15px;
+}
+
+.caution > .mark {
+  margin-top: 3px;
+}
+
+.dataTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  text-align: left;
+}
+
+.dataTable thead th {
+  padding: 12px 20px;
+  background: #f8f9fb;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dataTable tbody th,
+.dataTable tbody td {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: top;
+}
+
+.dataTable tbody tr:last-child th,
+.dataTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.dataTable tbody th {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.compareTable {
+  min-width: 720px;
+}
+
+.compareTable tbody th {
+  width: 140px;
+}
+
+.compareTable td {
+  width: calc((100% - 140px) / 2);
+}
+
+.mutedCell {
+  color: var(--muted);
+}
+
+.page .platformCard {
+  display: block;
+  flex: 1 1 280px;
+  color: var(--text);
+}
+
+.page .platformCard:hover {
+  border-color: #c4c9d2;
+  text-decoration: none;
+}
+
+.platformCard_rakuten {
+  border-top: 4px solid #b91c1c;
+}
+
+.platformCard_amazon {
+  border-top: 4px solid #c2410c;
+}
+
+.platformCardTitle {
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.platformCardCta {
+  margin-top: 10px;
+  color: var(--link);
+  font-size: 14px;
+}
+
+/* ---- Amazon ---- */
+
+.panelTitle {
+  padding: 14px 20px;
+  background: #fff7f7;
+  border-bottom: 1px solid #f3d6d6;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.howCard {
+  margin-top: 18px;
+}
+
+.codeLine {
+  margin-top: 10px;
+}
+
+.page .codeBlock {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-size: 15px;
+  word-break: break-all;
+}
+
+.page .codeChip {
+  font-size: 13px;
+  white-space: normal;
+}
+
+.bullets {
+  margin-top: 8px;
+  padding-left: 18px;
+  list-style: disc;
+  font-size: 15px;
+}
+
+.rowStrong {
+  background: #fafbfc;
+}
+
+.variantTable {
+  min-width: 600px;
+}
+
+.variantTable tbody th {
+  width: 150px;
+}
+
+.variantTable tbody td:nth-child(2) {
+  width: 190px;
+}
+
+.specTable {
+  min-width: 640px;
+}
+
+.specTable tbody th {
+  width: 110px;
+}
+
+.specTable td:last-child,
+.specTable th:last-child {
+  width: 110px;
+  text-align: center;
+}
+
+.specTable .muted {
+  margin-top: 6px;
+}
+
+.needMust {
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  color: #ffffff;
+}
+
+.needRec {
+  background: #eef3ff;
+  border: 1px solid #c9d8fb;
+  color: #1e3a8a;
+}
+
+.needOpt {
+  background: var(--line-soft);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+
+.pixelTrack {
+  margin-top: 10px;
+}
+
+.pixelTrack > :nth-child(1),
+.scaleLabels.pixelLabels p:nth-child(1) {
+  width: 18%;
+}
+
+.pixelTrack > :nth-child(2),
+.scaleLabels.pixelLabels p:nth-child(2) {
+  width: 22%;
+}
+
+.pixelTrack > :nth-child(3),
+.scaleLabels.pixelLabels p:nth-child(3) {
+  width: 42%;
+}
+
+.pixelTrack > :nth-child(4),
+.scaleLabels.pixelLabels p:nth-child(4) {
+  width: 18%;
+}
+
+.scaleLabels.pixelLabels p {
+  padding: 0 8px 0 0;
+  white-space: normal;
+}
+
+.mutedInline {
+  color: var(--muted);
+}
+
+.below {
+  margin-top: 12px;
+}
+
+.frames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.frame {
+  flex: 1 1 150px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.frameBox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 132px;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid #d5dae1;
+}
+
+.frameBox_cut {
+  justify-content: flex-start;
+}
+
+.shape {
+  flex: none;
+  display: block;
+  background: #9aa4b2;
+}
+
+.shape_fill {
+  width: 78%;
+  height: 86%;
+  border-radius: 14px;
+}
+
+.shape_small {
+  width: 34%;
+  height: 40%;
+  border-radius: 8px;
+}
+
+.shape_cut {
+  width: 90%;
+  height: 86%;
+  margin-left: 30%;
+  border-radius: 14px;
+}
+
+.shape_twice,
+.shape_back {
+  width: 38%;
+  height: 70%;
+  border-radius: 10px;
+}
+
+.shape_back {
+  background: #c4cbd5;
+}
+
+.frameCaption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
 /* ---- narrow screens: the navigation becomes a row pinned to the top ---- */
 
 @media (max-width: 900px) {
@@ -1271,7 +1683,15 @@
 
   .heroInner {
     padding-top: 32px;
-    padding-bottom: 28px;
+    padding-bottom: 0;
+  }
+
+  .tabs {
+    gap: 4px 24px;
+  }
+
+  .intro {
+    padding: 18px;
   }
 
   .title {
@@ -1307,5 +1727,44 @@
   .warnImage {
     width: 100%;
     max-width: 260px;
+  }
+
+  /* The comparison stacks per row: item, then each marketplace under its own label. */
+  .compareTable {
+    min-width: 0;
+  }
+
+  .compareTable thead {
+    display: none;
+  }
+
+  .compareTable tbody tr {
+    display: block;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .compareTable tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .compareTable tbody th,
+  .compareTable tbody td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .compareTable tbody td {
+    margin-top: 8px;
+  }
+
+  .compareTable tbody td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
   }
 }
