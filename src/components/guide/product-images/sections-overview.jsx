@@ -2,7 +2,7 @@ import classNames from "classnames";
 import Link from "next/link";
 
 import styles from "./guide.module.css";
-import { RowIcon, SectionHead } from "./parts";
+import { PlatformIcon, RowIcon, SectionHead } from "./parts";
 
 // The overview tab, one view per section in PLATFORM_SECTIONS.overview.
 
@@ -42,12 +42,16 @@ function Compare({ data, index }) {
             <tr>
               <th scope="col">{data.head[0]}</th>
               <th scope="col">
-                <span className={classNames(styles.dot, styles.dot_rakuten)} aria-hidden="true" />
-                {data.head[1]}
+                <span className={styles.withIcon}>
+                  <PlatformIcon id="rakuten" size={16} />
+                  {data.head[1]}
+                </span>
               </th>
               <th scope="col">
-                <span className={classNames(styles.dot, styles.dot_amazon)} aria-hidden="true" />
-                {data.head[2]}
+                <span className={styles.withIcon}>
+                  <PlatformIcon id="amazon" size={16} />
+                  {data.head[2]}
+                </span>
               </th>
             </tr>
           </thead>
@@ -81,7 +85,10 @@ function Platforms({ data, index, tabHref }) {
             href={tabHref(card.id)}
             className={classNames(styles.card, styles.platformCard, styles[`platformCard_${card.id}`])}
           >
-            <p className={styles.platformCardTitle}>{card.title}</p>
+            <p className={styles.platformCardTitle}>
+              <PlatformIcon id={card.id} size={22} />
+              {card.title}
+            </p>
             <p className={styles.cardText}>{card.text}</p>
             <p className={styles.platformCardCta}>{card.cta} →</p>
           </Link>

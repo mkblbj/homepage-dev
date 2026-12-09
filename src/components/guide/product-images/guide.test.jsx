@@ -156,6 +156,24 @@ describe("pages/guide/product-images", () => {
     }
   });
 
+  it("shows each marketplace's mark before its name on the tabs, the comparison and the cards", () => {
+    render(<ProductImageGuidePage platform="overview" initialLang="zh" />);
+    const marks = (element) => element.querySelectorAll("svg path").length;
+    const tabs = within(screen.getByRole("navigation", { name: "平台" })).getAllByRole("link");
+    expect(tabs.map(marks)).toEqual([0, 1, 1]);
+    const head = within(document.getElementById("compare")).getAllByRole("columnheader");
+    expect(head.map(marks)).toEqual([0, 1, 1]);
+    expect(within(document.getElementById("platforms")).getAllByRole("link").map(marks)).toEqual([1, 1]);
+    for (const tab of tabs) expect(tab.querySelector("svg")?.getAttribute("aria-hidden") ?? "true").toBe("true");
+  });
+
+  it("puts the marketplace's mark before its own intro title", () => {
+    const { container } = render(<ProductImageGuidePage platform="amazon" initialLang="ja" />);
+    const title = container.querySelector("main > div p");
+    expect(title.textContent).toBe("Amazon：商品画像");
+    expect(title.querySelector("svg")).not.toBeNull();
+  });
+
   it("links the overview's marketplace cards to their tabs", () => {
     render(<ProductImageGuidePage platform="overview" initialLang="zh" />);
     const section = document.getElementById("platforms");
