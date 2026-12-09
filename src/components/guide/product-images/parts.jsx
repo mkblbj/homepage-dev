@@ -1,6 +1,7 @@
 import classNames from "classnames";
 
 import styles from "./guide.module.css";
+import { PLATFORM_ICONS } from "./platform-icons.mjs";
 
 // Pieces shared by every tab: the ◎ △ × marks, pills, section headings and marked lists.
 export const MARK_SYMBOL = { ok: "◎", warn: "△", ng: "×" };
@@ -67,6 +68,25 @@ export function RowIcon({ kind, size = "lg" }) {
     );
   }
   return <Mark kind={kind} size={size} />;
+}
+
+// A marketplace's mark, always shown beside its name, so screen readers skip it.
+export function PlatformIcon({ id, size = 18 }) {
+  const icon = PLATFORM_ICONS[id];
+  if (!icon) return null;
+  return (
+    <svg
+      className={styles.platformIcon}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill={icon.color}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={icon.path} />
+    </svg>
+  );
 }
 
 export function SectionHead({ index, title }) {

@@ -7,6 +7,7 @@ import { OVERVIEW_CONTENT } from "./content-overview";
 import { RAKUTEN_CONTENT } from "./content-rakuten";
 import { SHELL } from "./content-shell.mjs";
 import styles from "./guide.module.css";
+import { PlatformIcon } from "./parts";
 import { PLATFORM_IDS, PLATFORM_SECTIONS } from "./platforms.mjs";
 import { AMAZON_VIEWS } from "./sections-amazon";
 import { OVERVIEW_VIEWS } from "./sections-overview";
@@ -117,11 +118,14 @@ function SideNav({ ids, content, shell, active }) {
   );
 }
 
-function PlatformIntro({ intro }) {
+function PlatformIntro({ platform, intro }) {
   if (!intro) return null;
   return (
     <div className={styles.intro}>
-      <p className={styles.introTitle}>{intro.title}</p>
+      <p className={styles.introTitle}>
+        <PlatformIcon id={platform} size={22} />
+        {intro.title}
+      </p>
       {intro.lead ? <p className={styles.introLead}>{intro.lead}</p> : null}
       {intro.inLabel ? (
         <div className={styles.scope}>
@@ -205,9 +209,7 @@ export default function ProductImageGuide({ platform, lang, onLangChange, tabHre
                 aria-current={id === platform ? "page" : undefined}
                 className={classNames(styles.tab, id === platform && styles.tabActive)}
               >
-                {id === "overview" ? null : (
-                  <span className={classNames(styles.dot, styles[`dot_${id}`])} aria-hidden="true" />
-                )}
+                <PlatformIcon id={id} />
                 {shell.tabs[id]}
               </Link>
             ))}
@@ -218,7 +220,7 @@ export default function ProductImageGuide({ platform, lang, onLangChange, tabHre
       <div className={styles.layout}>
         <SideNav ids={ids} content={content} shell={shell} active={active} />
         <main className={styles.main}>
-          <PlatformIntro intro={content.intro} />
+          <PlatformIntro platform={platform} intro={content.intro} />
           {ids.map((id, index) => {
             const View = views[id];
             return <View key={id} data={content[id]} index={index} tabHref={tabHref} />;
