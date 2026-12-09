@@ -1,192 +1,14 @@
 import classNames from "classnames";
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
 
-import { GUIDE_SECTIONS } from "./content";
 import styles from "./guide.module.css";
 import { guideImageSrc } from "./images.mjs";
+import { MARK_SYMBOL, Mark, MarkList, PILL_CLASS, RowIcon, SectionHead } from "./parts";
 
-const MARK_SYMBOL = { ok: "◎", warn: "△", ng: "×" };
-const MARK_CLASS = { ok: styles.markOk, warn: styles.markWarn, ng: styles.markNg };
-const PILL_CLASS = { ok: styles.pillOk, warn: styles.pillWarn, ng: styles.pillNg };
+// The Rakuten tab: main-image and SKU-image rules, one view per section in PLATFORM_SECTIONS.rakuten.
 
 // The 10×10 counting example: a logo top-left, a badge top-right, a label bottom-right — 19 cells.
 const TEXT_CELLS = new Set([0, 1, 2, 3, 9, 10, 11, 12, 13, 85, 86, 87, 88, 89, 95, 96, 97, 98, 99]);
 const CELLS = Array.from({ length: 100 }, (_, index) => TEXT_CELLS.has(index));
-
-// Where a section counts as "being read": its top has passed this line below the viewport top.
-const READING_LINE = 120;
-
-function Mark({ kind, size = "md" }) {
-  return (
-    <span className={classNames(styles.mark, styles[`mark_${size}`], MARK_CLASS[kind])} aria-hidden="true">
-      {MARK_SYMBOL[kind]}
-    </span>
-  );
-}
-
-function AlertIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 9v4" />
-      <path d="M12 17h.01" />
-      <path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" />
-    </svg>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="11" cy="11" r="7" />
-      <path d="M21 21l-4.3-4.3" />
-    </svg>
-  );
-}
-
-function RowIcon({ kind }) {
-  if (kind === "alert") {
-    return (
-      <span className={classNames(styles.mark, styles.mark_lg, styles.markAlert)}>
-        <AlertIcon />
-      </span>
-    );
-  }
-  if (kind === "search") {
-    return (
-      <span className={classNames(styles.mark, styles.mark_lg, styles.markInfo)}>
-        <SearchIcon />
-      </span>
-    );
-  }
-  return <Mark kind={kind} size="lg" />;
-}
-
-function useActiveSection(ids) {
-  const [active, setActive] = useState(ids[0]);
-
-  useEffect(() => {
-    let frame = 0;
-    function update() {
-      frame = 0;
-      let current = ids[0];
-      for (const id of ids) {
-        const element = document.getElementById(id);
-        if (element && element.getBoundingClientRect().top <= READING_LINE) current = id;
-      }
-      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-      setActive(atBottom ? ids[ids.length - 1] : current);
-    }
-    function schedule() {
-      if (!frame) frame = window.requestAnimationFrame(update);
-    }
-    update();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    return () => {
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, [ids]);
-
-  return active;
-}
-
-// The page owns the document while it is open: a light background behind overscroll (the rest
-// of the site may be in dark mode) and smooth scrolling for the in-page links.
-function usePageChrome(htmlLang) {
-  useEffect(() => {
-    const root = document.documentElement;
-    const previous = {
-      lang: root.lang,
-      background: root.style.backgroundColor,
-      scroll: root.style.scrollBehavior,
-    };
-    root.style.backgroundColor = "#F5F6F8";
-    root.style.scrollBehavior = "smooth";
-    return () => {
-      root.lang = previous.lang;
-      root.style.backgroundColor = previous.background;
-      root.style.scrollBehavior = previous.scroll;
-    };
-  }, []);
-
-  useEffect(() => {
-    document.documentElement.lang = htmlLang;
-  }, [htmlLang]);
-}
-
-function SideNav({ content, active }) {
-  const navRef = useRef(null);
-
-  // On a phone the navigation is one scrolling row; keep the current section's tab in view.
-  useEffect(() => {
-    const nav = navRef.current;
-    const link = nav?.querySelector(`[data-section="${active}"]`);
-    if (!nav || !link || nav.scrollWidth <= nav.clientWidth) return;
-    const left = link.offsetLeft - 16;
-    if (typeof nav.scrollTo === "function") nav.scrollTo({ left, behavior: "smooth" });
-  }, [active]);
-
-  return (
-    <aside className={styles.aside}>
-      <p className={styles.asideLabel}>{content.ui.toc}</p>
-      <nav ref={navRef} aria-label={content.ui.toc} className={styles.toc}>
-        {GUIDE_SECTIONS.map((id) => (
-          <a
-            key={id}
-            href={`#${id}`}
-            data-section={id}
-            aria-current={active === id ? "location" : undefined}
-            className={classNames(styles.tocLink, active === id && styles.tocLinkActive)}
-          >
-            {content[id].nav}
-          </a>
-        ))}
-      </nav>
-      <div className={styles.asideExtra}>
-        <p className={styles.asideLabel}>{content.ui.official}</p>
-        <div className={styles.asideLinks}>
-          {content.ui.officialLinks.map((link) => (
-            <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer">
-              {link.label}
-            </a>
-          ))}
-        </div>
-      </div>
-    </aside>
-  );
-}
-
-function SectionHead({ index, title }) {
-  return (
-    <>
-      <p className={styles.sectionNum}>{String(index + 1).padStart(2, "0")}</p>
-      <h2 className={styles.h2}>{title}</h2>
-    </>
-  );
-}
 
 function Checklist({ data, index }) {
   return (
@@ -211,9 +33,7 @@ function Checklist({ data, index }) {
           <p>{data.gif}</p>
         </div>
         <div className={styles.note}>
-          <span className={classNames(styles.mark, styles.mark_sm, styles.markInfo)} aria-hidden="true">
-            i
-          </span>
+          <RowIcon kind="info" size="sm" />
           <p>{data.partial}</p>
         </div>
       </div>
@@ -424,14 +244,7 @@ function Borders({ data, index }) {
       </div>
 
       <h3 className={styles.h3}>{data.boundaryTitle}</h3>
-      <ul className={styles.panel}>
-        {data.boundary.map((item) => (
-          <li key={item.text} className={styles.listRow}>
-            <Mark kind={item.kind} />
-            <p>{item.text}</p>
-          </li>
-        ))}
-      </ul>
+      <MarkList items={data.boundary} />
     </section>
   );
 }
@@ -494,7 +307,7 @@ function Backgrounds({ data, index }) {
   );
 }
 
-const SECTION_VIEWS = {
+export const RAKUTEN_VIEWS = {
   checklist: Checklist,
   result: Result,
   symbols: Symbols,
@@ -502,93 +315,3 @@ const SECTION_VIEWS = {
   border: Borders,
   bg: Backgrounds,
 };
-
-export default function RakutenImageGuide({ content, lang, onLangChange }) {
-  const active = useActiveSection(GUIDE_SECTIONS);
-  usePageChrome(content.htmlLang);
-
-  return (
-    <div className={classNames(styles.page, lang === "ja" ? styles.ja : styles.zh)} lang={content.htmlLang}>
-      <header className={styles.header}>
-        <div className={styles.headerInner}>
-          <div className={styles.crumbs}>
-            <Link href="/" className={styles.back}>
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M15 18l-6-6 6-6" />
-              </svg>
-              {content.ui.back}
-            </Link>
-            <span className={styles.crumbDivider} aria-hidden="true" />
-            <span className={styles.crumb}>{content.ui.crumb}</span>
-          </div>
-          <div role="group" aria-label={content.ui.langNav} className={styles.langSwitch}>
-            {[
-              ["zh", "中文"],
-              ["ja", "日本語"],
-            ].map(([code, label]) => (
-              <button
-                key={code}
-                type="button"
-                lang={code === "zh" ? "zh-CN" : "ja"}
-                aria-pressed={lang === code}
-                className={classNames(styles.langButton, lang === code && styles.langButtonActive)}
-                onClick={() => onLangChange(code)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </header>
-
-      <section className={styles.hero}>
-        <div className={styles.heroInner}>
-          <p className={styles.eyebrow}>{content.hero.eyebrow}</p>
-          <h1 className={styles.title}>{content.title}</h1>
-          <p className={styles.lead}>{content.hero.lead}</p>
-          <div className={styles.scope}>
-            <div className={classNames(styles.scopeBox, styles.scopeIn)}>
-              <p className={styles.scopeLabel}>{content.hero.inLabel}</p>
-              <p className={styles.scopeText}>{content.hero.inText}</p>
-            </div>
-            <div className={classNames(styles.scopeBox, styles.scopeOut)}>
-              <p className={styles.scopeLabel}>{content.hero.outLabel}</p>
-              <p className={styles.scopeText}>{content.hero.outText}</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div className={styles.layout}>
-        <SideNav content={content} active={active} />
-        <main className={styles.main}>
-          {GUIDE_SECTIONS.map((id, index) => {
-            const View = SECTION_VIEWS[id];
-            return <View key={id} data={content[id]} index={index} />;
-          })}
-          <footer className={styles.footer}>
-            <p className={styles.footerTitle}>{content.footer.title}</p>
-            <div className={styles.footerLinks}>
-              {content.footer.links.map((link) => (
-                <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer">
-                  {link.label}
-                </a>
-              ))}
-            </div>
-            <p className={styles.footerNote}>{content.footer.note}</p>
-          </footer>
-        </main>
-      </div>
-    </div>
-  );
-}

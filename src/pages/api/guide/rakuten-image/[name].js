@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { isGuideImage, looksLikeJpeg, upstreamImageUrl } from "components/guide/rakuten-image/images.mjs";
+import { isGuideImage, looksLikeJpeg, upstreamImageUrl } from "components/guide/product-images/images.mjs";
 import { CONF_DIR } from "utils/config/config";
 
 // Serves the guide's official Rakuten example images from a local copy, fetching each from Rakuten
