@@ -1354,7 +1354,7 @@
             "moreProducts": "+{{count}} more",
             "none": "No inquiries are waiting for a reply",
             "laneEmpty": "Nothing waiting",
-            "laneMore": "Show {{count}} more",
+            "openList": "Open the list",
             "sourceProblems": "Could not read",
             "closedNoReply": "Closed without a reply (last {{hours}}h): {{count}}",
             "topic": {

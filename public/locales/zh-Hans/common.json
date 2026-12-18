@@ -1367,7 +1367,7 @@
             "moreProducts": "另有 {{count}} 件商品",
             "none": "没有未回复的咨询",
             "laneEmpty": "没有未回复",
-            "laneMore": "再显示 {{count}} 件",
+            "openList": "打开清单",
             "sourceProblems": "读取失败的店铺",
             "closedNoReply": "未回复就已关闭（最近 {{hours}} 小时）{{count}} 件",
             "topic": {
