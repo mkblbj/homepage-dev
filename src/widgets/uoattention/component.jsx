@@ -363,9 +363,9 @@ function QuietShops({ shops, t }) {
   );
 }
 
-// The inquiry section sits straight on its ground, parted by hairlines instead of boxes, and
-// keeps colour for the waits that are late. Its type follows the review feed below it: 12px
-// headings, 11px for what is read, 10px for what is glanced at.
+// The inquiry list: a coloured head per topic, and each inquiry a card darker than the ground
+// with its wait in a status colour. Its type follows the review feed: 12px headings, 11px for
+// what is read, 10px for what is glanced at.
 const INK = "text-theme-900 dark:text-theme-50";
 const INK_2 = "text-theme-700 dark:text-theme-200";
 // theme-400 would be the quieter grey, but the board's own ground is light enough (a blurred
@@ -373,16 +373,61 @@ const INK_2 = "text-theme-700 dark:text-theme-200";
 const INK_3 = "text-theme-600 dark:text-theme-300";
 const HAIRLINE = "border-theme-300/60 dark:border-white/[0.09]";
 
-// Half a day gets a dot, a day or more a filled label: the two differ in shape and weight,
-// not in hue alone, and the number itself says how long.
+// How long a row has waited, in the status colours the rest of the widget uses: the mark in
+// the headline and the lane's bar, the chip on the row, and the row's left edge (like a shop
+// card's). A day or more is a solid chip, half a day a tinted one: they differ in weight, not
+// in hue alone, and the number itself says how long.
 const WAIT_MARK = {
   critical: "bg-rose-500 dark:bg-rose-400",
   warn: "bg-amber-500 dark:bg-amber-400",
   normal: "bg-theme-500 dark:bg-theme-400",
   unknown: "bg-theme-500 dark:bg-theme-400",
 };
+const WAIT_CHIP = {
+  critical: "border-rose-600 bg-rose-600 text-white",
+  warn: RATING_TONE[2],
+  normal: RATING_TONE[3],
+  unknown: RATING_TONE[3],
+};
+const WAIT_EDGE = { critical: ACCENT, warn: WARN, normal: TONE.unknown.color, unknown: TONE.unknown.color };
 
-const INQUIRY_GRID = "grid grid-cols-1 gap-x-8 @xl:grid-cols-2 @7xl:grid-cols-4";
+// Each topic has a colour of its own, none of them a status colour, so a lane is found by
+// its colour before its name is read: on the lane's head, and on the topic's count in the
+// main view's line.
+const TOPIC_TONE = {
+  delivery: {
+    band: "border-sky-400/40 bg-sky-500/15 dark:border-sky-300/30 dark:bg-sky-400/20",
+    icon: "text-sky-600 dark:text-sky-300",
+    pill: "border-sky-400/40 bg-sky-500/10 text-sky-700 dark:border-sky-300/30 dark:bg-sky-400/20 dark:text-sky-100",
+  },
+  returns: {
+    band: "border-violet-400/40 bg-violet-500/15 dark:border-violet-300/30 dark:bg-violet-400/20",
+    icon: "text-violet-600 dark:text-violet-300",
+    pill: "border-violet-400/40 bg-violet-500/10 text-violet-700 dark:border-violet-300/30 dark:bg-violet-400/20 dark:text-violet-100",
+  },
+  product: {
+    band: "border-teal-400/40 bg-teal-500/15 dark:border-teal-300/30 dark:bg-teal-400/20",
+    icon: "text-teal-600 dark:text-teal-300",
+    pill: "border-teal-400/40 bg-teal-500/10 text-teal-700 dark:border-teal-300/30 dark:bg-teal-400/20 dark:text-teal-100",
+  },
+  other: {
+    band: "border-theme-400/40 bg-theme-500/10 dark:border-white/15 dark:bg-white/10",
+    icon: "text-theme-600 dark:text-theme-200",
+    pill: "border-theme-400/40 bg-theme-500/10 text-theme-700 dark:border-white/15 dark:bg-white/10 dark:text-theme-100",
+  },
+};
+// One stroke icon per topic: 24×24 path data.
+const TOPIC_ICON = {
+  delivery:
+    "M2 6h12v10H2z M14 9h4l4 4v3h-8z M6.5 19.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M17.5 19.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+  returns: "M9 14 4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3",
+  product: "M21 8 12 3 3 8v8l9 5 9-5z M3 8l9 5 9-5 M12 13v8",
+  other: "M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12z",
+};
+// The small grey chip the review feed uses for a review's type.
+const QUIET_CHIP = "bg-theme-300/40 text-theme-600 dark:bg-white/10 dark:text-theme-300";
+
+const INQUIRY_GRID = "grid grid-cols-1 gap-x-4 @xl:grid-cols-2 @7xl:grid-cols-4";
 
 function waitText(t, wait) {
   return wait ? t(`${NS}.openInquiries.wait.${wait.unit}`, { count: wait.value }) : DASH;
@@ -423,27 +468,18 @@ function Dot() {
   );
 }
 
-// How long a customer has waited. The moment the message arrived is in the tooltip.
+// How long a customer has waited, as a chip in the wait's colour. The moment the message
+// arrived is in the tooltip.
 function WaitLabel({ item, t }) {
-  const critical = item.bucket === "critical";
-
   return (
     <span
       data-testid="inquiry-wait"
       data-bucket={item.bucket}
       title={item.waitingSinceJST || undefined}
-      className={`inline-flex h-[18px] shrink-0 items-center tabular-nums ${
-        critical
-          ? "rounded-full bg-rose-600 px-2 text-[10.5px] font-extrabold text-white"
-          : `gap-[5px] text-[11px] ${item.bucket === "warn" ? `font-extrabold ${INK}` : `font-bold ${INK_2}`}`
+      className={`inline-flex shrink-0 rounded-md border px-1.5 py-px text-[10.5px] font-extrabold tabular-nums ${
+        WAIT_CHIP[item.bucket] || WAIT_CHIP.unknown
       }`}
     >
-      {critical ? null : (
-        <span
-          aria-hidden="true"
-          className={`h-1.5 w-1.5 rounded-full ${WAIT_MARK[item.bucket] || WAIT_MARK.unknown}`}
-        />
-      )}
       {waitText(t, item.wait)}
     </span>
   );
@@ -466,7 +502,7 @@ function ProductLink({ product }) {
       target="_blank"
       rel="noopener noreferrer"
       title={product.name || undefined}
-      className={`inline-flex min-w-0 items-center gap-1 text-[11px] font-semibold underline decoration-theme-400/60 underline-offset-2 hover:text-theme-900 dark:hover:text-theme-50 ${INK_2}`}
+      className="inline-flex min-w-0 items-center gap-1 text-[11px] font-semibold text-sky-700 underline decoration-sky-500/50 underline-offset-2 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-100"
     >
       <span className="truncate">{product.label}</span>
       <span className="inline-flex shrink-0">
@@ -480,7 +516,7 @@ function ProductLink({ product }) {
 // which product it is about. The row is not a button, so its text stays selectable; only the
 // excerpt toggles, and an open row adds the rest: every product and the order number that
 // staff paste into the shop's back office.
-function InquiryRow({ item, first = false, open, onToggle, closed = false, t }) {
+function InquiryRow({ item, open, onToggle, closed = false, t }) {
   const ref = item.reference;
   const [product, ...otherProducts] = item.products;
   const moreCount = item.productCount - 1;
@@ -496,13 +532,15 @@ function InquiryRow({ item, first = false, open, onToggle, closed = false, t }) 
   return (
     <div
       data-testid={closed ? "closed-inquiry" : "inquiry-row"}
-      // the line above a row parts it from the one before; a lane's first row sits under its bar
-      className={`flex min-w-0 flex-col gap-1.5 py-2.5 ${first ? "" : `border-t ${HAIRLINE}`}`}
+      // A card of its own, darker than the ground so the text stands out, with the wait's
+      // colour down its left edge like a shop card. A closed row has no wait: a neutral edge.
+      className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-theme-300/50 bg-theme-50/80 py-2.5 pl-3 pr-3 dark:border-white/[0.08] dark:bg-black/25"
+      style={{ borderLeft: `3px solid ${closed ? WAIT_EDGE.unknown : WAIT_EDGE[item.bucket] || WAIT_EDGE.unknown}` }}
     >
-      <div className="flex min-w-0 items-center justify-between gap-2">
+      <div className="flex min-w-0 items-center gap-1.5">
         {closed ? (
           <span
-            className={`inline-flex h-[18px] shrink-0 items-center gap-1 text-[10.5px] font-bold tabular-nums ${INK_2}`}
+            className={`inline-flex shrink-0 gap-1 rounded-md border px-1.5 py-px text-[10.5px] font-bold tabular-nums ${RATING_TONE[3]}`}
           >
             <span>{t(`${NS}.openInquiries.closedAt`)}</span>
             <span>{item.closedAtJST || DASH}</span>
@@ -510,15 +548,22 @@ function InquiryRow({ item, first = false, open, onToggle, closed = false, t }) 
         ) : (
           <WaitLabel item={item} t={t} />
         )}
-        <span className={`flex min-w-0 items-center gap-1.5 text-[10px] font-medium ${INK_3}`}>
+        {/* in the closed list every row is "closed", so it says its topic instead, in the topic's colour */}
+        {closed ? (
+          <span
+            className={`shrink-0 rounded border px-1.5 py-px text-[9.5px] font-bold ${TOPIC_TONE[item.topic].pill}`}
+          >
+            {t(`${NS}.openInquiries.topic.${item.topic}`)}
+          </span>
+        ) : (
+          <span className={`shrink-0 rounded px-1.5 py-px text-[9.5px] font-bold ${QUIET_CHIP}`}>
+            {t(`${NS}.openInquiries.kind.${item.kind}`)}
+          </span>
+        )}
+        <span className="ml-auto flex min-w-0 items-center gap-1.5">
           <ShopLogo name={item.shop} url={item.logoUrl} size={13} />
           <span className="truncate text-[11px] font-bold text-theme-800 dark:text-theme-100">{item.shop}</span>
           <PlatformTag platform={item.platform} t={t} />
-          <Dot />
-          {/* in the closed list every row is "closed", so it says its topic instead */}
-          <span className="shrink-0">
-            {closed ? t(`${NS}.openInquiries.topic.${item.topic}`) : t(`${NS}.openInquiries.kind.${item.kind}`)}
-          </span>
         </span>
       </div>
       {item.excerpt ? (
@@ -610,16 +655,22 @@ function WaitSplit({ buckets, t }) {
   );
 }
 
-// One topic: who should look, how many wait, how the waits split by length, then every row.
+// One topic: a head in the topic's colour saying who should look and how many wait, how the
+// waits split by length, then every row.
 function InquiryLane({ lane, allRead, openIds, onToggle, t }) {
+  const tone = TOPIC_TONE[lane.topic];
+
   return (
-    <section data-testid="inquiry-lane" data-topic={lane.topic} className="flex min-w-0 flex-col">
-      <div className="flex items-end justify-between gap-3 pb-2">
-        <div className="min-w-0">
-          <h3 className={`text-[12px] font-extrabold leading-[1.3] ${INK}`}>
+    <section data-testid="inquiry-lane" data-topic={lane.topic} className="flex min-w-0 flex-col gap-2">
+      <div className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 ${tone.band}`}>
+        <span className={`inline-flex shrink-0 ${tone.icon}`}>
+          <StrokeIcon size={18} d={TOPIC_ICON[lane.topic]} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className={`truncate text-[12.5px] font-extrabold leading-[1.3] ${INK}`}>
             {t(`${NS}.openInquiries.topic.${lane.topic}`)}
           </h3>
-          <div className={`mt-0.5 text-[10px] font-medium ${INK_3}`}>
+          <div className={`truncate text-[10px] font-medium ${INK_2}`}>
             {t(`${NS}.openInquiries.topicHint.${lane.topic}`)}
           </div>
         </div>
@@ -627,25 +678,16 @@ function InquiryLane({ lane, allRead, openIds, onToggle, t }) {
           <span data-testid="lane-count" className={`text-[20px] font-extrabold leading-none ${INK}`}>
             {fmt(t, lane.count)}
           </span>
-          <span className={`text-[10px] font-bold ${INK_3}`}>{t(`${NS}.unit`)}</span>
+          <span className={`text-[10px] font-bold ${INK_2}`}>{t(`${NS}.unit`)}</span>
         </div>
       </div>
       <WaitSplit buckets={lane.buckets} t={t} />
-      {lane.items.map((item, index) => (
-        <InquiryRow
-          key={item.key}
-          item={item}
-          first={index === 0}
-          open={openIds.has(item.key)}
-          onToggle={onToggle}
-          t={t}
-        />
+      {lane.items.map((item) => (
+        <InquiryRow key={item.key} item={item} open={openIds.has(item.key)} onToggle={onToggle} t={t} />
       ))}
       {/* "nothing waiting" only when every shop was read: a shop that failed may still hold some */}
       {lane.count === 0 && allRead ? (
-        <div
-          className={`border-t pt-2.5 text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-300 ${HAIRLINE}`}
-        >
+        <div className="px-1 text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-300">
           {t(`${NS}.openInquiries.laneEmpty`)}
         </div>
       ) : null}
@@ -747,12 +789,13 @@ function InquirySummary({ model, cardCls, onOpenList, t }) {
       </span>
       <WaitBuckets model={model} t={t} />
       {model.waiting.length > 0 ? (
-        <span
-          data-testid="inquiry-lane-counts"
-          className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-medium ${INK_3}`}
-        >
+        <span data-testid="inquiry-lane-counts" className="flex flex-wrap items-center gap-1.5">
           {model.lanes.map((lane) => (
-            <span key={lane.topic} data-topic={lane.topic} className="inline-flex items-baseline gap-1">
+            <span
+              key={lane.topic}
+              data-topic={lane.topic}
+              className={`inline-flex items-baseline gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${TOPIC_TONE[lane.topic].pill}`}
+            >
               {t(`${NS}.openInquiries.topic.${lane.topic}`)}
               <span className={`text-[11px] font-extrabold tabular-nums ${INK}`}>{fmt(t, lane.count)}</span>
             </span>
@@ -818,7 +861,7 @@ function OpenInquiries({ model, onRefresh, t }) {
         </span>
       </div>
       {model.waiting.length > 0 ? (
-        <div className={`${INQUIRY_GRID} gap-y-6 pt-4`}>
+        <div className={`${INQUIRY_GRID} gap-y-5 pt-3`}>
           {model.lanes.map((lane) => (
             <InquiryLane key={lane.topic} lane={lane} allRead={allRead} openIds={openIds} onToggle={toggle} t={t} />
           ))}
@@ -855,7 +898,7 @@ function OpenInquiries({ model, onRefresh, t }) {
         </div>
       ) : null}
       {hasClosed && closedOpen ? (
-        <div className={INQUIRY_GRID}>
+        <div className={`${INQUIRY_GRID} gap-y-2 pt-1`}>
           {model.closedNoReply.map((item) => (
             <InquiryRow key={item.key} item={item} open={openIds.has(item.key)} onToggle={toggle} closed t={t} />
           ))}

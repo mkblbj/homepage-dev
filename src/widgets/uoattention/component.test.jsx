@@ -656,14 +656,26 @@ describe("widgets/uoattention/component", () => {
       expect(split("other")).toBeNull();
       expect(within(lane("other")).getByText("uoattention.openInquiries.laneEmpty")).toBeInTheDocument();
 
-      // a day or more is a filled label, half a day a dot, anything shorter stays quiet
+      // a day or more is a solid chip, half a day a tinted one, anything shorter a quiet one
       const [day, half] = within(lane("delivery")).getAllByTestId("inquiry-wait");
-      expect(day).toHaveClass("bg-rose-600");
-      expect(day.querySelector("span")).toBeNull();
+      const short = within(lane("product")).getByTestId("inquiry-wait");
+      expect(day).toHaveClass("bg-rose-600", "text-white");
       expect(half.dataset.bucket).toBe("warn");
+      expect(half).toHaveClass("text-amber-600");
       expect(half).not.toHaveClass("bg-rose-600");
-      expect(half.querySelector("span")).toHaveClass("bg-amber-500");
-      expect(within(lane("product")).getByTestId("inquiry-wait").querySelector("span")).not.toHaveClass("bg-amber-500");
+      expect(short).not.toHaveClass("bg-rose-600");
+      expect(short).not.toHaveClass("text-amber-600");
+      // the same colour runs down the row's left edge, like a shop card's status
+      const edge = (row) => row.style.borderLeftColor;
+      const [dayRow, halfRow] = within(lane("delivery")).getAllByTestId("inquiry-row");
+      expect(edge(dayRow)).not.toBe(edge(halfRow));
+      expect(edge(halfRow)).not.toBe(edge(within(lane("product")).getByTestId("inquiry-row")));
+      // and each lane's head wears the topic's own colour, none of them a status colour
+      const head = (topic) => lane(topic).firstElementChild.className;
+      expect(head("delivery")).toMatch(/sky/);
+      expect(head("returns")).toMatch(/violet/);
+      expect(head("product")).toMatch(/teal/);
+      for (const topic of ["delivery", "returns", "product", "other"]) expect(head(topic)).not.toMatch(/rose|amber/);
     });
 
     it("tags a row with its category only where the lane does not already say it", () => {
