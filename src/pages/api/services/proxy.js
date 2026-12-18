@@ -72,6 +72,11 @@ export default async function handler(req, res) {
             } else if (segments[key].includes("/") || segments[key].includes("\\") || segments[key].includes("..")) {
               logger.debug("Unsupported segment value: %s", segments[key]);
               validSegments = false;
+            } else if (mapping.segmentPatterns?.[key] && !mapping.segmentPatterns[key].test(segments[key])) {
+              // a mapping may pin a segment to an exact shape (e.g. a date), which also keeps out
+              // percent-escapes, "?" and "#" that would otherwise reach the upstream URL
+              logger.debug("Segment value does not match its pattern: %s", segments[key]);
+              validSegments = false;
             }
           });
           if (!validSegments) return res.status(403).json({ error: "Unsupported segment" });
