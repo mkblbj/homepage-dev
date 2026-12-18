@@ -79,7 +79,7 @@ function toLogoMap(logos) {
   return new Map((logos?.shops || []).map((shop) => [shop.shopName, shop.logoUrl || null]));
 }
 
-function safeProductUrl(value) {
+export function safeProductUrl(value) {
   try {
     const url = new URL(String(value || ""));
 

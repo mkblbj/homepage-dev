@@ -1145,4 +1145,95 @@ describe("widgets/uoattention/component", () => {
       expect(inquiriesMutate).toHaveBeenCalledOnce();
     });
   });
+
+  describe("the daily report at the head of the list (view: inquiries)", () => {
+    // Synthetic only: an invented report, never real customer text (public repo).
+    function dailyReport(overrides = {}) {
+      return {
+        ok: true,
+        day: "2026-12-17",
+        generatedAtJST: "12/18 07:18",
+        threadCount: 12,
+        readByAi: 12,
+        sources: [
+          { platform: "rakuten", shopName: "3911", status: "ready" },
+          { platform: "rakuten", shopName: "0406", status: "error" },
+        ],
+        now: {
+          threads: [
+            {
+              id: "000000-20261217-00000009o",
+              platform: "rakuten",
+              shop: "3911",
+              products: [],
+              reasons: ["unanswered"],
+              waitingHours: 3,
+              action: { ja: "発送日をご案内", zh: "告知发货日" },
+            },
+          ],
+          promisesDue: [],
+        },
+        promisesLater: [],
+        cs: { replyIssues: [], slowReplies: [], typos: [], nameMismatch: [], wrongShop: [] },
+        boss: {
+          summary: { headline: { ja: "見出しの一文", zh: "标题" }, points: [{ ja: "要点その一", zh: "要点一" }] },
+          signalCounts: { stock_delay: 2, cancellation: 1 },
+          products: [],
+        },
+        ...overrides,
+      };
+    }
+
+    function withReport(report, error = undefined) {
+      useWidgetAPI.mockImplementation((_widget, endpoint) => {
+        if (endpoint === "inquiries") return { data: openInquiries(), error: undefined, mutate: vi.fn() };
+        if (endpoint === "audit") return { data: report, error, mutate: vi.fn() };
+
+        return { data: undefined, error: undefined, mutate: vi.fn() };
+      });
+    }
+
+    it("reads the newest report slowly, and only on the list's tab", () => {
+      withReport(dailyReport());
+      renderList();
+      expect(useWidgetAPI).toHaveBeenCalledWith(listService.widget, "audit", { refreshInterval: 600000 });
+
+      vi.clearAllMocks();
+      mockData(snapshot());
+      render();
+      expect(useWidgetAPI).not.toHaveBeenCalledWith(service.widget, "audit", expect.anything());
+    });
+
+    it("shows the headline, the five figures, the points and the way into each part", () => {
+      withReport(dailyReport());
+      renderList();
+
+      const card = screen.getByTestId("inquiry-report-card");
+      expect(within(card).getByText("見出しの一文")).toBeInTheDocument();
+      expect(within(card).getByText("要点その一")).toBeInTheDocument();
+      expect(within(card).getAllByTestId("report-kpi")).toHaveLength(5);
+      expect(within(card).getByText("12/17（木）")).toBeInTheDocument();
+      expect(within(card).getByText("取得できなかった店舗：0406")).toBeInTheDocument();
+      expect(within(card).getByRole("link", { name: /日報を開く/ })).toHaveAttribute(
+        "href",
+        "/inquiry-report?day=2026-12-17",
+      );
+      expect(within(card).getByRole("link", { name: /1\. 本日のフォロー事項/ })).toHaveAttribute(
+        "href",
+        "/inquiry-report?day=2026-12-17#s1",
+      );
+      expect(within(card).getByRole("link", { name: /3\. 経営上の留意事項/ })).toHaveTextContent("2 項目");
+      // the list is still there underneath
+      expect(screen.getAllByTestId("inquiry-lane").length).toBeGreaterThan(0);
+    });
+
+    it("leaves the report out while there is none, and keeps the list", () => {
+      const notFound = { message: "HTTP Error", data: '{"ok":false,"error":{"code":"INQUIRY_AUDIT_NOT_READY"}}' };
+      withReport({ error: notFound }, notFound);
+      renderList();
+
+      expect(screen.queryByTestId("inquiry-report-card")).not.toBeInTheDocument();
+      expect(screen.getAllByTestId("inquiry-lane").length).toBeGreaterThan(0);
+    });
+  });
 });

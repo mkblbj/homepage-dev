@@ -32,6 +32,8 @@ import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { DASH, buildAttentionModel, isNil } from "./attention-model.mjs";
 import { BUCKETS, buildInquiriesModel } from "./inquiries-model.mjs";
 
+import { buildReportModel, normalizeLang } from "components/inquiry-report/report-model.mjs";
+import ReportSummaryCard from "components/inquiry-report/summary-card";
 import { slugifyAndEncode } from "components/tab";
 import { TabContext } from "utils/contexts/tab";
 import useWidgetAPI from "utils/proxy/use-widget-api";
@@ -42,6 +44,8 @@ const NS = "uoattention";
 const DEFAULT_REFRESH_INTERVAL = 60000;
 // Shop logos are URLs that essentially never change — no need to follow the snapshot cadence.
 const LOGO_REFRESH_INTERVAL = 1800000;
+// お問い合わせ日報 is written once a morning; a slow re-read is plenty.
+const REPORT_REFRESH_INTERVAL = 600000;
 // The feed can carry up to 20 items; showing them all makes the card dominate the board.
 const FEED_PREVIEW_COUNT = 6;
 
@@ -922,7 +926,7 @@ function LoadingSkeleton() {
 }
 
 export default function Component({ service }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { widget } = service;
   const refreshInterval = Math.max(1000, Number(widget.refreshInterval) || DEFAULT_REFRESH_INTERVAL);
   const [ratingFilter, setRatingFilter] = useState(0); // 0 = all
@@ -946,6 +950,15 @@ export default function Component({ service }) {
   const inquiries = useMemo(
     () => (inquiriesError ? null : buildInquiriesModel(inquiriesData, logos)),
     [inquiriesData, inquiriesError, logos],
+  );
+  // The daily report heads the list's tab. No report yet (or an older backend) leaves it out.
+  const { data: reportData, error: reportError } = useWidgetAPI(widget, listOnly ? "audit" : "", {
+    refreshInterval: REPORT_REFRESH_INTERVAL,
+  });
+  const reportLang = normalizeLang(i18n?.language) || "ja";
+  const report = useMemo(
+    () => (reportError ? null : buildReportModel(reportData, reportLang)),
+    [reportData, reportError, reportLang],
   );
 
   const handleRefresh = useCallback(
@@ -994,6 +1007,7 @@ export default function Component({ service }) {
       <Container service={service}>
         {inquiries ? (
           <div className="@container flex w-full min-w-0 flex-col p-1.5">
+            {report ? <ReportSummaryCard model={report} /> : null}
             <OpenInquiries model={inquiries} onRefresh={handleRefresh} t={t} />
           </div>
         ) : (
