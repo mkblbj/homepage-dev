@@ -1339,7 +1339,61 @@
         "reviewsNoneNote": "フィルタを変更してください",
         "reviewsUnavailable": "レビュー取得不可（件数は不明）",
         "reviewsUnavailableNote": "0 件ではなく不明として扱います",
-        "noData": "データがありません"
+        "noData": "データがありません",
+        "openInquiries": {
+            "title": "未回答の問い合わせ",
+            "bucket": {
+                "normal": "12時間未満",
+                "warn": "12〜24時間",
+                "critical": "24時間以上"
+            },
+            "updatedAt": "{{time}} 更新",
+            "updatedEvery": "{{minutes}}分ごと",
+            "closedAt": "完了",
+            "attachment": "添付あり",
+            "moreProducts": "ほか{{count}}点",
+            "none": "未回答の問い合わせはありません",
+            "laneEmpty": "未回答なし",
+            "laneMore": "ほか {{count}}件を表示",
+            "sourceProblems": "取得できない店舗",
+            "closedNoReply": "未回答のまま完了（直近{{hours}}時間）{{count}}件",
+            "topic": {
+                "delivery": "配送",
+                "returns": "返品・キャンセル",
+                "product": "商品",
+                "other": "その他"
+            },
+            "topicHint": {
+                "delivery": "お届け時期・未着・送料",
+                "returns": "キャンセル・交換・返金",
+                "product": "仕様・対応機種・在庫",
+                "other": "店舗サービス・支払いなど"
+            },
+            "kind": {
+                "new": "新規",
+                "followup": "追加質問"
+            },
+            "ref": {
+                "order": "注文",
+                "item": "商品",
+                "id": "問い合わせ番号"
+            },
+            "wait": {
+                "minutes": "{{count}}分",
+                "hours": "{{count}}時間",
+                "days": "{{count}}日"
+            },
+            "sourceError": {
+                "auth": "認証エラー"
+            },
+            "sourceStatus": {
+                "stale": "遅延",
+                "error": "エラー",
+                "not_ready": "準備中",
+                "unconfigured": "未設定",
+                "unknown": "不明"
+            }
+        }
     },
     "uoperformance": {
         "title": "経営表現",

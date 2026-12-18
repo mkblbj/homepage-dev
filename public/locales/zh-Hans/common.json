@@ -1352,7 +1352,61 @@
         "reviewsNoneNote": "请更换筛选条件",
         "reviewsUnavailable": "评价取得失败（件数未知）",
         "reviewsUnavailableNote": "按未知处理，而非 0 件",
-        "noData": "暂无数据"
+        "noData": "暂无数据",
+        "openInquiries": {
+            "title": "未回复的咨询",
+            "bucket": {
+                "normal": "不到 12 小时",
+                "warn": "12～24 小时",
+                "critical": "24 小时以上"
+            },
+            "updatedAt": "{{time}} 更新",
+            "updatedEvery": "每 {{minutes}} 分钟",
+            "closedAt": "关闭",
+            "attachment": "有附件",
+            "moreProducts": "另有 {{count}} 件商品",
+            "none": "没有未回复的咨询",
+            "laneEmpty": "没有未回复",
+            "laneMore": "再显示 {{count}} 件",
+            "sourceProblems": "读取失败的店铺",
+            "closedNoReply": "未回复就已关闭（最近 {{hours}} 小时）{{count}} 件",
+            "topic": {
+                "delivery": "配送",
+                "returns": "退换・取消",
+                "product": "商品",
+                "other": "其他"
+            },
+            "topicHint": {
+                "delivery": "到货时间・未收到・运费",
+                "returns": "取消・换货・退款",
+                "product": "规格・适配机型・库存",
+                "other": "店铺服务・付款等"
+            },
+            "kind": {
+                "new": "新咨询",
+                "followup": "追问"
+            },
+            "ref": {
+                "order": "订单",
+                "item": "商品",
+                "id": "咨询编号"
+            },
+            "wait": {
+                "minutes": "{{count}} 分钟",
+                "hours": "{{count}} 小时",
+                "days": "{{count}} 天"
+            },
+            "sourceError": {
+                "auth": "授权失败"
+            },
+            "sourceStatus": {
+                "stale": "延迟",
+                "error": "出错",
+                "not_ready": "准备中",
+                "unconfigured": "未配置",
+                "unknown": "未知"
+            }
+        }
     },
     "uoperformance": {
         "title": "经营表现",

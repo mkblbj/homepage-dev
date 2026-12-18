@@ -1339,7 +1339,61 @@
         "reviewsNoneNote": "Try a different filter",
         "reviewsUnavailable": "Reviews unavailable (count unknown)",
         "reviewsUnavailableNote": "Treated as unknown, not as zero",
-        "noData": "No data"
+        "noData": "No data",
+        "openInquiries": {
+            "title": "Inquiries awaiting a reply",
+            "bucket": {
+                "normal": "Under 12h",
+                "warn": "12–24h",
+                "critical": "24h or more"
+            },
+            "updatedAt": "Updated {{time}}",
+            "updatedEvery": "every {{minutes}} min",
+            "closedAt": "Closed",
+            "attachment": "Attachment",
+            "moreProducts": "+{{count}} more",
+            "none": "No inquiries are waiting for a reply",
+            "laneEmpty": "Nothing waiting",
+            "laneMore": "Show {{count}} more",
+            "sourceProblems": "Could not read",
+            "closedNoReply": "Closed without a reply (last {{hours}}h): {{count}}",
+            "topic": {
+                "delivery": "Delivery",
+                "returns": "Returns & cancellations",
+                "product": "Product",
+                "other": "Other"
+            },
+            "topicHint": {
+                "delivery": "Arrival date, not received, shipping fee",
+                "returns": "Cancel, exchange, refund",
+                "product": "Specs, compatible models, stock",
+                "other": "Shop services, payment and more"
+            },
+            "kind": {
+                "new": "New",
+                "followup": "Follow-up"
+            },
+            "ref": {
+                "order": "Order",
+                "item": "Item",
+                "id": "Inquiry no."
+            },
+            "wait": {
+                "minutes": "{{count}} min",
+                "hours": "{{count}} h",
+                "days": "{{count}} d"
+            },
+            "sourceError": {
+                "auth": "authorization failed"
+            },
+            "sourceStatus": {
+                "stale": "stale",
+                "error": "error",
+                "not_ready": "not ready",
+                "unconfigured": "not configured",
+                "unknown": "unknown"
+            }
+        }
     },
     "uoperformance": {
         "title": "Business Performance",

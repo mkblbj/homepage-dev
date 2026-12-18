@@ -130,15 +130,98 @@ function review(n, rating) {
   };
 }
 
-function mockData(data, mutate = vi.fn(), logos = undefined) {
+function mockData(data, mutate = vi.fn(), logos = undefined, inquiries = { data: undefined, error: undefined }) {
   useWidgetAPI.mockImplementation((_widget, endpoint) => {
     if (endpoint === "logos") return { data: logos, error: undefined, mutate: vi.fn() };
+    if (endpoint === "inquiries") return { ...inquiries, mutate: vi.fn() };
 
     return { data, error: undefined, mutate };
   });
 
   return mutate;
 }
+
+// Synthetic only: invented numbers and messages, never real customer text (public repo).
+function openInquiry(overrides = {}) {
+  return {
+    platform: "rakuten",
+    shopName: "3911",
+    id: "000000-20261217-00000001o",
+    kind: "new",
+    type: "order",
+    category: "送料・商品配送",
+    topic: "delivery",
+    orderNumber: "000000-20261201-0000000001",
+    itemNumber: null,
+    itemName: null,
+    waitingSinceJST: "12/17 17:48",
+    waitingMinutes: 1062,
+    closedAt: null,
+    messageCount: 1,
+    merchantReplyCount: 0,
+    hasAttachment: false,
+    excerpt: "synthetic question one",
+    ...overrides,
+  };
+}
+
+function openInquiries(overrides = {}) {
+  return {
+    ok: true,
+    partial: false,
+    schemaVersion: 1,
+    generatedAtJST: "2026-12-18 11:30 JST",
+    intervalMinutes: 5,
+    closedWindowHours: 72,
+    summary: {
+      waitingCount: 3,
+      newCount: 2,
+      followupCount: 1,
+      over12hCount: 1,
+      over24hCount: 0,
+      oldestWaitingMinutes: 1062,
+      closedNoReplyCount: 1,
+    },
+    sources: [
+      { platform: "rakuten", shopName: "3911", status: "ready", lastError: null, waitingCount: 2 },
+      { platform: "mercari", shopName: "3911", status: "ready", lastError: null, waitingCount: 1 },
+    ],
+    items: [
+      openInquiry({
+        id: "inq-short",
+        waitingMinutes: 35,
+        orderNumber: "000000-20261218-0000000003",
+        excerpt: "short wait",
+      }),
+      openInquiry({
+        id: "inq-closed",
+        kind: "closed_no_reply",
+        waitingMinutes: null,
+        closedAt: "2026-12-18T00:15:00.000Z",
+        orderNumber: "000000-20261215-0000000009",
+        excerpt: "closed thread",
+      }),
+      openInquiry({ id: "inq-long", excerpt: "long wait" }),
+      openInquiry({
+        platform: "mercari",
+        id: "m-1",
+        kind: "followup",
+        type: "item",
+        category: null,
+        topic: "product",
+        orderNumber: null,
+        itemNumber: "m000000000",
+        waitingMinutes: 800,
+        excerpt: "mercari follow-up",
+      }),
+    ],
+    ...overrides,
+  };
+}
+
+const withInquiries = (data) => mockData(snapshot(), vi.fn(), undefined, { data, error: undefined });
+const inquiryRows = () => screen.queryAllByTestId("inquiry-row");
+const lane = (topic) => screen.getAllByTestId("inquiry-lane").find((el) => el.dataset.topic === topic);
 
 function render() {
   return renderWithProviders(<Component service={service} />, { settings: { hideErrors: false } });
@@ -485,5 +568,435 @@ describe("widgets/uoattention/component", () => {
     render();
 
     expect(screen.queryByText("uoattention.openTotal")).not.toBeInTheDocument();
+  });
+
+  describe("inquiries awaiting a reply", () => {
+    it("reads the open-inquiries endpoint on the widget's interval", () => {
+      withInquiries(openInquiries());
+      render();
+
+      expect(useWidgetAPI).toHaveBeenCalledWith(service.widget, "inquiries", { refreshInterval: 60000 });
+    });
+
+    it("puts the waiting inquiries in four lanes by topic, between the KPIs and the shop board", () => {
+      withInquiries(openInquiries());
+      render();
+
+      expect(screen.getAllByTestId("inquiry-lane").map((el) => el.dataset.topic)).toEqual([
+        "delivery",
+        "returns",
+        "product",
+        "other",
+      ]);
+      expect(screen.getAllByTestId("lane-count").map((el) => el.textContent)).toEqual(["2", "0", "1", "0"]);
+
+      // longest wait first inside a lane
+      const delivery = within(lane("delivery")).getAllByTestId("inquiry-row");
+      expect(delivery.map((row) => within(row).getByTestId("inquiry-wait").textContent)).toEqual([
+        "uoattention.openInquiries.wait.hours",
+        "uoattention.openInquiries.wait.minutes",
+      ]);
+      // when the message arrived is one hover away
+      expect(within(delivery[0]).getByTestId("inquiry-wait")).toHaveAttribute("title", "12/17 17:48");
+      expect(within(delivery[0]).getByText("long wait")).toBeInTheDocument();
+      expect(within(delivery[1]).getByText("short wait")).toBeInTheDocument();
+
+      const [mercari] = within(lane("product")).getAllByTestId("inquiry-row");
+      expect(within(mercari).getByText("uoattention.platformMercari")).toBeInTheDocument();
+      expect(within(mercari).getByText("m000000000")).toBeInTheDocument();
+      expect(within(mercari).getByText("uoattention.openInquiries.kind.followup")).toBeInTheDocument();
+      expect(within(mercari).getByText("uoattention.openInquiries.ref.item")).toBeInTheDocument();
+
+      expect(screen.getByTestId("inquiries-waiting")).toHaveTextContent("3");
+      expect(screen.getByText("uoattention.byShop").compareDocumentPosition(screen.getByTestId("open-inquiries"))).toBe(
+        Node.DOCUMENT_POSITION_PRECEDING,
+      );
+      expect(
+        screen.getByText("uoattention.openTotal").compareDocumentPosition(screen.getByTestId("open-inquiries")),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
+    it("draws each lane's waits as one bar split by length, and marks only the late rows", () => {
+      withInquiries(
+        openInquiries({
+          items: [
+            openInquiry({ id: "d-day", waitingMinutes: 1500 }),
+            openInquiry({ id: "d-half", waitingMinutes: 800 }),
+            openInquiry({ id: "d-half-2", waitingMinutes: 760 }),
+            openInquiry({ id: "r", topic: "returns", waitingMinutes: 800 }),
+            openInquiry({ id: "p", topic: "product", waitingMinutes: 30 }),
+          ],
+        }),
+      );
+      render();
+
+      const split = (topic) => within(lane(topic)).queryByTestId("lane-split");
+      const parts = (topic) => [...split(topic).children].map((el) => [el.dataset.bucket, el.style.flexGrow]);
+      // shortest waits first, each part as wide as its share; a group with nothing draws nothing
+      expect(parts("delivery")).toEqual([
+        ["warn", "2"],
+        ["critical", "1"],
+      ]);
+      expect(parts("product")).toEqual([["normal", "1"]]);
+      expect(split("delivery")).toHaveAttribute(
+        "aria-label",
+        "uoattention.openInquiries.bucket.normal 0、uoattention.openInquiries.bucket.warn 2、uoattention.openInquiries.bucket.critical 1",
+      );
+      // an empty lane has no bar, and says nothing is waiting
+      expect(split("other")).toBeNull();
+      expect(within(lane("other")).getByText("uoattention.openInquiries.laneEmpty")).toBeInTheDocument();
+
+      // a day or more is a filled label, half a day a dot, anything shorter stays quiet
+      const [day, half] = within(lane("delivery")).getAllByTestId("inquiry-wait");
+      expect(day).toHaveClass("bg-rose-600");
+      expect(day.querySelector("span")).toBeNull();
+      expect(half.dataset.bucket).toBe("warn");
+      expect(half).not.toHaveClass("bg-rose-600");
+      expect(half.querySelector("span")).toHaveClass("bg-amber-500");
+      expect(within(lane("product")).getByTestId("inquiry-wait").querySelector("span")).not.toHaveClass("bg-amber-500");
+    });
+
+    it("tags a row with its category only where the lane does not already say it", () => {
+      withInquiries(
+        openInquiries({
+          items: [openInquiry({ id: "d" }), openInquiry({ id: "o", topic: "other", category: "店舗サービス" })],
+        }),
+      );
+      render();
+
+      expect(screen.queryByText("送料・商品配送")).not.toBeInTheDocument();
+      expect(within(lane("other")).getByText("店舗サービス")).toBeInTheDocument();
+    });
+
+    it("does not call an empty lane clear while a shop could not be read", () => {
+      withInquiries(
+        openInquiries({
+          partial: true,
+          sources: [
+            { platform: "rakuten", shopName: "3911", status: "ready", lastError: null, waitingCount: 2 },
+            { platform: "rakuten", shopName: "kurumu", status: "error", lastError: "RMS_API_AUTH_FAILED" },
+          ],
+        }),
+      );
+      render();
+
+      expect(within(lane("returns")).getByTestId("lane-count")).toHaveTextContent("0");
+      expect(screen.queryByText("uoattention.openInquiries.laneEmpty")).not.toBeInTheDocument();
+    });
+
+    it("keeps the order number as selectable text and the card free of buttons around it", () => {
+      withInquiries(openInquiries());
+      const { container } = render();
+
+      // no product is known for these rows, so each falls back to the number to look it up by
+      const number = screen.getByText("000000-20261201-0000000001");
+      expect(number.closest("button")).toBeNull();
+      expect(number).toHaveClass("select-all");
+      expect(container.querySelectorAll("button button")).toHaveLength(0);
+      expect(container.querySelectorAll("a")).toHaveLength(0);
+    });
+
+    const withProducts = (products, productCount = products.length) =>
+      withInquiries(
+        openInquiries({ items: [openInquiry({ id: "inq-long", excerpt: "long wait", products, productCount })] }),
+      );
+
+    it("names the product an inquiry is about as a link to its public page, in place of the order number", () => {
+      withProducts(
+        [
+          { url: "https://item.rakuten.co.jp/shopname/case-01", number: "case-01", name: "Synthetic case 01" },
+          { url: "https://item.rakuten.co.jp/shopname/film-02", number: "film-02", name: "Synthetic film 02" },
+        ],
+        4,
+      );
+      render();
+
+      const [row] = inquiryRows();
+      const line = within(row).getByTestId("inquiry-ref");
+      const link = within(line).getByRole("link", { name: "case-01" });
+      expect(link).toHaveAttribute("href", "https://item.rakuten.co.jp/shopname/case-01");
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      // by management number, like the review feed; the full name is one hover away
+      expect(link).toHaveAttribute("title", "Synthetic case 01");
+      expect(within(line).getByText("uoattention.openInquiries.ref.item")).toBeInTheDocument();
+      // the order holds four lines: the row names one and counts the rest
+      expect(within(line).getByText("uoattention.openInquiries.moreProducts")).toBeInTheDocument();
+      expect(within(row).queryByText("000000-20261201-0000000001")).not.toBeInTheDocument();
+      expect(within(row).queryByRole("link", { name: "film-02" })).not.toBeInTheDocument();
+      // a link never sits inside the button that expands the message
+      expect(link.closest("button")).toBeNull();
+    });
+
+    it("adds the other products and the order number once the row is opened", () => {
+      withProducts([
+        { url: "https://item.rakuten.co.jp/shopname/case-01", number: "case-01", name: "Synthetic case 01" },
+        { url: "https://item.rakuten.co.jp/shopname/film-02", number: "film-02", name: "Synthetic film 02" },
+      ]);
+      render();
+
+      const [row] = inquiryRows();
+      expect(within(row).queryByTestId("inquiry-more")).not.toBeInTheDocument();
+
+      fireEvent.click(within(row).getByText("long wait"));
+
+      const more = within(row).getByTestId("inquiry-more");
+      expect(within(more).getByRole("link", { name: "film-02" })).toHaveAttribute(
+        "href",
+        "https://item.rakuten.co.jp/shopname/film-02",
+      );
+      const number = within(more).getByText("000000-20261201-0000000001");
+      expect(number).toHaveClass("select-all");
+      expect(within(more).queryByRole("link", { name: "case-01" })).not.toBeInTheDocument();
+    });
+
+    it("names a product without a public page as plain text, and never links anywhere else", () => {
+      withProducts([{ url: "https://evil.example/case-01", number: "case-01", name: "Synthetic case 01" }]);
+      const { container } = render();
+
+      expect(within(inquiryRows()[0]).getByText("case-01")).toBeInTheDocument();
+      expect(container.querySelectorAll("a")).toHaveLength(0);
+    });
+
+    it("shows the shop's logo beside its name, and Mercari's own mark for a Mercari shop", () => {
+      mockData(
+        snapshot(),
+        vi.fn(),
+        { shops: [{ shopName: "3911", logoUrl: "https://cabinet.example/3911.jpg" }] },
+        { data: openInquiries(), error: undefined },
+      );
+      render();
+
+      const logoOf = (row) => row.querySelector("img")?.getAttribute("src");
+      const [rakutenRow] = within(lane("delivery")).getAllByTestId("inquiry-row");
+      const [mercariRow] = within(lane("product")).getAllByTestId("inquiry-row");
+      expect(logoOf(rakutenRow)).toBe("https://cabinet.example/3911.jpg");
+      expect(logoOf(mercariRow)).toBeTruthy();
+      expect(logoOf(mercariRow)).not.toBe("https://cabinet.example/3911.jpg");
+    });
+
+    it("expands an excerpt in place when clicked", () => {
+      withInquiries(openInquiries());
+      render();
+
+      const excerpt = screen.getByText("long wait");
+      expect(excerpt).toHaveClass("line-clamp-2");
+      fireEvent.click(excerpt);
+      expect(excerpt).not.toHaveClass("line-clamp-2");
+      expect(excerpt).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("opens a lane on its three longest waits and reveals the rest of that lane on demand", () => {
+      const items = [
+        ...Array.from({ length: 5 }, (_, i) =>
+          openInquiry({ id: `inq-${i}`, waitingMinutes: 100 + i, excerpt: `inquiry ${i}` }),
+        ),
+        ...Array.from({ length: 4 }, (_, i) =>
+          openInquiry({ id: `ret-${i}`, topic: "returns", waitingMinutes: 50 + i, excerpt: `return ${i}` }),
+        ),
+      ];
+      withInquiries(openInquiries({ items, summary: { ...openInquiries().summary, waitingCount: 9 } }));
+      render();
+
+      const rowsIn = (topic) => within(lane(topic)).queryAllByTestId("inquiry-row");
+      expect(rowsIn("delivery")).toHaveLength(3);
+      expect(rowsIn("returns")).toHaveLength(3);
+      // the longest waits make the preview
+      expect(screen.getByText("inquiry 4")).toBeInTheDocument();
+      expect(screen.queryByText("inquiry 0")).not.toBeInTheDocument();
+
+      fireEvent.click(within(lane("delivery")).getByRole("button", { name: "uoattention.openInquiries.laneMore" }));
+      expect(rowsIn("delivery")).toHaveLength(5);
+      // the other lane stays as it was
+      expect(rowsIn("returns")).toHaveLength(3);
+
+      fireEvent.click(within(lane("delivery")).getByRole("button", { name: "uoattention.showLess" }));
+      expect(rowsIn("delivery")).toHaveLength(3);
+      // a lane with three rows or fewer has nothing to reveal
+      expect(within(lane("product")).queryByRole("button")).toBeNull();
+    });
+
+    const bucketCounts = () =>
+      [...screen.getByTestId("inquiry-buckets").children].map((el) => [el.dataset.bucket, el.lastChild.textContent]);
+
+    it("splits the total into three groups that add up, and says when it was read", () => {
+      withInquiries(openInquiries());
+      render();
+
+      expect(bucketCounts()).toEqual([
+        ["normal", "2"],
+        ["warn", "1"],
+        ["critical", "0"],
+      ]);
+      const read = screen.getByTitle("2026-12-18 11:30 JST");
+      expect(read).toHaveTextContent("uoattention.openInquiries.updatedAt");
+      expect(read).toHaveTextContent("uoattention.openInquiries.updatedEvery");
+    });
+
+    it("counts a day-long wait once, in its own group", () => {
+      withInquiries(openInquiries({ summary: { ...openInquiries().summary, over12hCount: 2, over24hCount: 1 } }));
+      render();
+
+      expect(bucketCounts()).toEqual([
+        ["normal", "1"],
+        ["warn", "1"],
+        ["critical", "1"],
+      ]);
+    });
+
+    it("shows no split when a count behind it is unknown", () => {
+      withInquiries(openInquiries({ summary: { ...openInquiries().summary, over24hCount: null } }));
+      render();
+
+      expect(screen.queryByTestId("inquiry-buckets")).not.toBeInTheDocument();
+    });
+
+    it("says so calmly when nothing is waiting", () => {
+      withInquiries(
+        openInquiries({
+          items: [],
+          summary: { ...openInquiries().summary, waitingCount: 0, over12hCount: 0, closedNoReplyCount: 0 },
+        }),
+      );
+      render();
+
+      expect(screen.getByText("uoattention.openInquiries.none")).toBeInTheDocument();
+      // four empty lanes would say the same thing four times
+      expect(screen.queryByTestId("inquiry-lane")).not.toBeInTheDocument();
+      expect(screen.queryByText("uoattention.openInquiries.over12h")).not.toBeInTheDocument();
+      expect(screen.queryByText("uoattention.openInquiries.closedNoReply")).not.toBeInTheDocument();
+    });
+
+    it("does not call it all clear while a shop could not be read", () => {
+      withInquiries(
+        openInquiries({
+          items: [],
+          partial: true,
+          summary: { ...openInquiries().summary, waitingCount: 0, over12hCount: 0, closedNoReplyCount: 0 },
+          sources: [
+            { platform: "rakuten", shopName: "3911", status: "ready", lastError: null, waitingCount: 0 },
+            { platform: "rakuten", shopName: "kurumu", status: "error", lastError: "RMS_API_AUTH_FAILED" },
+          ],
+        }),
+      );
+      render();
+
+      expect(screen.queryByText("uoattention.openInquiries.none")).not.toBeInTheDocument();
+      expect(screen.getByTestId("inquiry-source-problems")).toHaveTextContent("kurumu");
+    });
+
+    it("drops the last list when a re-read fails, instead of showing it as current", () => {
+      mockData(snapshot(), vi.fn(), undefined, { data: openInquiries(), error: new Error("HTTP 502") });
+      render();
+
+      expect(screen.queryByTestId("open-inquiries")).not.toBeInTheDocument();
+      expect(screen.getByText("uoattention.title")).toBeInTheDocument();
+    });
+
+    it("renders an unknown waiting count as a dash, not as zero or as all clear", () => {
+      withInquiries(
+        openInquiries({ items: [], summary: { waitingCount: null, closedNoReplyCount: null }, sources: [] }),
+      );
+      render();
+
+      expect(screen.getByTestId("inquiries-waiting")).toHaveTextContent("—");
+      expect(screen.getByTestId("inquiries-waiting")).not.toHaveTextContent("0");
+      expect(screen.queryByText("uoattention.openInquiries.none")).not.toBeInTheDocument();
+    });
+
+    it("keeps the closed-without-reply list folded until asked", () => {
+      withInquiries(openInquiries());
+      render();
+
+      const toggle = screen.getByRole("button", { name: /uoattention\.openInquiries\.closedNoReply/ });
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByTestId("closed-inquiry")).not.toBeInTheDocument();
+      expect(screen.queryByText("closed thread")).not.toBeInTheDocument();
+
+      fireEvent.click(toggle);
+
+      expect(toggle).toHaveAttribute("aria-expanded", "true");
+      const closed = screen.getByTestId("closed-inquiry");
+      expect(within(closed).getByText("closed thread")).toBeInTheDocument();
+      expect(within(closed).getByText("12/18 09:15")).toBeInTheDocument();
+      // every row here is closed, so it names its topic instead
+      expect(within(closed).getByText("uoattention.openInquiries.topic.delivery")).toBeInTheDocument();
+      expect(within(closed).queryByTestId("inquiry-wait")).toBeNull();
+    });
+
+    it("lists the shops whose inquiries could not be read", () => {
+      withInquiries(
+        openInquiries({
+          sources: [
+            ...openInquiries().sources,
+            { platform: "rakuten", shopName: "kurumu", status: "error", lastError: "RMS_API_AUTH_FAILED" },
+          ],
+        }),
+      );
+      render();
+
+      const line = screen.getByTestId("inquiry-source-problems");
+      expect(line).toHaveTextContent("kurumu");
+      // a plain reason for staff; the server's code stays in the tooltip for whoever fixes it
+      expect(line).toHaveTextContent("uoattention.openInquiries.sourceError.auth");
+      expect(line).not.toHaveTextContent("RMS_API_AUTH_FAILED");
+      expect(within(line).getByTitle("RMS_API_AUTH_FAILED")).toBeInTheDocument();
+    });
+
+    it("names a source that failed for another reason by its status", () => {
+      withInquiries(
+        openInquiries({
+          sources: [
+            { platform: "mercari", shopName: "3911", status: "stale", lastError: "MERCARI_TIMEOUT" },
+            { platform: "rakuten", shopName: "hagumi", status: "not_ready", lastError: null },
+          ],
+        }),
+      );
+      render();
+
+      const line = screen.getByTestId("inquiry-source-problems");
+      expect(line).toHaveTextContent("uoattention.openInquiries.sourceStatus.stale");
+      expect(line).toHaveTextContent("uoattention.openInquiries.sourceStatus.not_ready");
+      expect(line).not.toHaveTextContent("uoattention.openInquiries.sourceError.auth");
+    });
+
+    it("shows no source problem line when every source is ready", () => {
+      withInquiries(openInquiries());
+      render();
+
+      expect(screen.queryByTestId("inquiry-source-problems")).not.toBeInTheDocument();
+    });
+
+    it("leaves the section out, and the rest of the widget intact, when the endpoint fails", () => {
+      mockData(snapshot(), vi.fn(), undefined, { data: undefined, error: { message: "HTTP Error", status: 404 } });
+      render();
+
+      expect(screen.queryByTestId("open-inquiries")).not.toBeInTheDocument();
+      expect(screen.getByText("uoattention.openTotal")).toBeInTheDocument();
+      expect(screen.getByText("uoattention.byShop")).toBeInTheDocument();
+    });
+
+    it("leaves the section out when the endpoint returns nothing usable", () => {
+      for (const data of [undefined, { error: { message: "not found" } }, { ok: false, items: [] }]) {
+        withInquiries(data);
+        const { unmount } = render();
+
+        expect(screen.queryByTestId("open-inquiries")).not.toBeInTheDocument();
+        unmount();
+      }
+    });
+
+    it("re-reads the inquiries too when the refresh button is clicked", () => {
+      const inquiriesMutate = vi.fn();
+      useWidgetAPI.mockImplementation((_widget, endpoint) => {
+        if (endpoint === "inquiries") return { data: openInquiries(), error: undefined, mutate: inquiriesMutate };
+        return { data: endpoint === "logos" ? undefined : snapshot(), error: undefined, mutate: vi.fn() };
+      });
+      render();
+
+      fireEvent.click(screen.getByRole("button", { name: "uoattention.refresh" }));
+
+      expect(inquiriesMutate).toHaveBeenCalledOnce();
+    });
   });
 });
