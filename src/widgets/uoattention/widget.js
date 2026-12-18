@@ -17,6 +17,15 @@ const widget = {
     inquiries: {
       endpoint: "api/inquiries/open",
     },
+    // お問い合わせ日報: the newest report, and one day's by date (YYYY-MM-DD; the proxy refuses a
+    // segment holding "/", "\\" or ".."). Running a report again stays an admin action, unreachable here.
+    audit: {
+      endpoint: "api/inquiries/audit",
+    },
+    auditDay: {
+      endpoint: "api/inquiries/audit/{day}",
+      segments: ["day"],
+    },
   },
 };
 
