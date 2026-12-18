@@ -16,12 +16,19 @@
  *   - Mercari Shops' inquiries ride along (mercariInquiries): its shops get a card of their
  *     own beside 楽天's, the headline counts every platform's unanswered inquiries, and
  *     overdue stays 楽天's alone.
+ *   - "inquiries" → GET /api/inquiries/open lists what is waiting for a reply, shown in four
+ *     lanes by the category the customer picked on 楽天 (delivery / returns / product / other),
+ *     so that people other than customer support find their own. The lanes sit straight on
+ *     the page, without cards. It is optional: an older
+ *     backend answers 404, and then that section is simply absent. Widget-level loading and
+ *     error stay tied to /api/attention alone.
  */
 import Container from "components/services/widget/container";
 import { useTranslation } from "next-i18next/pages";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { DASH, buildAttentionModel, isNil } from "./attention-model.mjs";
+import { BUCKETS, buildInquiriesModel } from "./inquiries-model.mjs";
 
 import useWidgetAPI from "utils/proxy/use-widget-api";
 
@@ -352,6 +359,442 @@ function QuietShops({ shops, t }) {
   );
 }
 
+// The inquiry section sits straight on the page, parted by hairlines instead of boxes, and
+// keeps colour for the waits that are late.
+const INK = "text-theme-900 dark:text-theme-50";
+const INK_2 = "text-theme-700 dark:text-theme-200";
+const INK_3 = "text-theme-600 dark:text-theme-400";
+const HAIRLINE = "border-theme-300/60 dark:border-white/[0.09]";
+
+// Half a day gets a dot, a day or more a filled label: the two differ in shape and weight,
+// not in hue alone, and the number itself says how long.
+const WAIT_MARK = {
+  critical: "bg-rose-500",
+  warn: "bg-amber-500 dark:bg-amber-400",
+  normal: "bg-theme-500 dark:bg-theme-400",
+  unknown: "bg-theme-500 dark:bg-theme-400",
+};
+// A lane opens on its three longest waits; the rest is one click away.
+const LANE_PREVIEW_COUNT = 3;
+
+const INQUIRY_GRID = "grid grid-cols-1 gap-x-10 @xl:grid-cols-2 @7xl:grid-cols-4";
+
+function waitText(t, wait) {
+  return wait ? t(`${NS}.openInquiries.wait.${wait.unit}`, { count: wait.value }) : DASH;
+}
+
+// The server's error code is for whoever fixes it; staff read a plain reason, and the code
+// stays in the tooltip.
+function sourceReason(t, source) {
+  if (/AUTH/i.test(source.error || "")) return t(`${NS}.openInquiries.sourceError.auth`);
+
+  return t(`${NS}.openInquiries.sourceStatus.${source.status}`);
+}
+
+function StrokeIcon({ d, size = 18, strokeWidth = 2 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+
+// The mark between two facts on one line; decoration, so a screen reader skips it.
+function Dot() {
+  return (
+    <span aria-hidden="true" className="shrink-0">
+      ・
+    </span>
+  );
+}
+
+// How long a customer has waited. The moment the message arrived is in the tooltip.
+function WaitLabel({ item, t }) {
+  const critical = item.bucket === "critical";
+
+  return (
+    <span
+      data-testid="inquiry-wait"
+      data-bucket={item.bucket}
+      title={item.waitingSinceJST || undefined}
+      className={`inline-flex h-6 shrink-0 items-center tabular-nums ${
+        critical
+          ? "rounded-full bg-rose-600 px-2.5 text-[13px] font-extrabold text-white"
+          : `gap-[7px] text-[14px] ${item.bucket === "warn" ? `font-extrabold ${INK}` : `font-bold ${INK_2}`}`
+      }`}
+    >
+      {critical ? null : (
+        <span aria-hidden="true" className={`h-2 w-2 rounded-full ${WAIT_MARK[item.bucket] || WAIT_MARK.unknown}`} />
+      )}
+      {waitText(t, item.wait)}
+    </span>
+  );
+}
+
+// A product an inquiry is about, by management number, opening its public shop page in a new
+// tab. Without a page it is plain text. The full name is the tooltip.
+function ProductLink({ product }) {
+  if (!product.url) {
+    return (
+      <span title={product.name || undefined} className="min-w-0 truncate">
+        {product.label}
+      </span>
+    );
+  }
+
+  return (
+    <a
+      href={product.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={product.name || undefined}
+      className={`inline-flex min-w-0 items-center gap-1 font-semibold underline decoration-theme-400/60 underline-offset-2 hover:text-theme-900 dark:hover:text-theme-50 ${INK_2}`}
+    >
+      <span className="truncate">{product.label}</span>
+      <span className="inline-flex shrink-0">
+        <StrokeIcon size={12} strokeWidth={2.2} d="M9 6h9v9 M18 6 7 17" />
+      </span>
+    </a>
+  );
+}
+
+// One inquiry: how long it has waited and whose it is, what the customer last wrote, then
+// which product it is about. The row is not a button, so its text stays selectable; only the
+// excerpt toggles, and an open row adds the rest: every product and the order number that
+// staff paste into the shop's back office.
+function InquiryRow({ item, first = false, open, onToggle, closed = false, t }) {
+  const ref = item.reference;
+  const [product, ...otherProducts] = item.products;
+  const moreCount = item.productCount - 1;
+  const reference = (
+    <>
+      <span className="shrink-0">{t(`${NS}.openInquiries.ref.${ref.kind}`)}</span>
+      <span title={ref.value} className={`min-w-0 select-all ${ref.mono ? "break-all" : "truncate"}`}>
+        {ref.value}
+      </span>
+    </>
+  );
+
+  return (
+    <div
+      data-testid={closed ? "closed-inquiry" : "inquiry-row"}
+      // the line above a row parts it from the one before; a lane's first row sits under its bar
+      className={`flex min-w-0 flex-col gap-2 py-3.5 ${first ? "" : `border-t ${HAIRLINE}`}`}
+    >
+      <div className="flex min-w-0 items-center justify-between gap-2.5">
+        {closed ? (
+          <span className={`inline-flex h-6 shrink-0 items-center gap-1.5 text-[13px] font-bold tabular-nums ${INK_2}`}>
+            <span>{t(`${NS}.openInquiries.closedAt`)}</span>
+            <span>{item.closedAtJST || DASH}</span>
+          </span>
+        ) : (
+          <WaitLabel item={item} t={t} />
+        )}
+        <span className={`flex min-w-0 items-center gap-1.5 text-[12.5px] font-medium ${INK_3}`}>
+          <ShopLogo name={item.shop} url={item.logoUrl} size={16} />
+          <span className={`truncate font-bold ${INK_2}`}>{item.shop}</span>
+          <PlatformTag platform={item.platform} t={t} />
+          <Dot />
+          {/* in the closed list every row is "closed", so it says its topic instead */}
+          <span className="shrink-0">
+            {closed ? t(`${NS}.openInquiries.topic.${item.topic}`) : t(`${NS}.openInquiries.kind.${item.kind}`)}
+          </span>
+        </span>
+      </div>
+      {item.excerpt ? (
+        <button
+          type="button"
+          onClick={() => onToggle(item.key)}
+          aria-expanded={open}
+          title={open ? t(`${NS}.collapseReview`) : t(`${NS}.expandReview`)}
+          // The customer wrote in Japanese whatever language the dashboard is in. Saying so lets
+          // auto-phrase break the lines between phrases instead of in the middle of a word.
+          lang="ja"
+          className={`w-full text-left text-[14px] font-medium leading-[1.6] [word-break:auto-phrase] ${INK} ${
+            open ? "" : "line-clamp-2"
+          }`}
+        >
+          {item.excerpt}
+        </button>
+      ) : null}
+      <div
+        data-testid="inquiry-ref"
+        className={`flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[12px] font-medium tabular-nums ${INK_3}`}
+      >
+        {/* the product it is about where that is known, else the number to look it up by */}
+        {product ? (
+          <>
+            <span className="shrink-0">{t(`${NS}.openInquiries.ref.item`)}</span>
+            <ProductLink product={product} />
+            {moreCount > 0 ? (
+              <span className="shrink-0">{t(`${NS}.openInquiries.moreProducts`, { count: moreCount })}</span>
+            ) : null}
+          </>
+        ) : (
+          reference
+        )}
+        {item.hasAttachment ? (
+          <>
+            <Dot />
+            <span className="shrink-0">{t(`${NS}.openInquiries.attachment`)}</span>
+          </>
+        ) : null}
+        {item.tag ? (
+          <>
+            <Dot />
+            <span className="shrink-0">{item.tag}</span>
+          </>
+        ) : null}
+      </div>
+      {/* an open row adds what the line above left out */}
+      {open && product ? (
+        <div
+          data-testid="inquiry-more"
+          className={`flex min-w-0 flex-col gap-1 text-[12px] font-medium tabular-nums ${INK_3}`}
+        >
+          {otherProducts.map((other) => (
+            <div key={other.url || other.label} className="flex min-w-0 items-baseline gap-x-1.5">
+              <span className="shrink-0">{t(`${NS}.openInquiries.ref.item`)}</span>
+              <ProductLink product={other} />
+            </div>
+          ))}
+          <div className="flex min-w-0 items-baseline gap-x-1.5">{reference}</div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// One topic: who should look, how many wait, and how the waits split by length.
+function InquiryLane({ lane, allRead, expanded, onExpand, openIds, onToggle, t }) {
+  const shown = expanded ? lane.items : lane.items.slice(0, LANE_PREVIEW_COUNT);
+  const hiddenCount = lane.items.length - shown.length;
+  const split = BUCKETS.filter((bucket) => lane.buckets[bucket] > 0);
+
+  return (
+    <section data-testid="inquiry-lane" data-topic={lane.topic} className="flex min-w-0 flex-col">
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className={`text-[16px] font-extrabold leading-[1.3] ${INK}`}>
+            {t(`${NS}.openInquiries.topic.${lane.topic}`)}
+          </h3>
+          <div className={`mt-[3px] text-[12px] font-medium ${INK_3}`}>
+            {t(`${NS}.openInquiries.topicHint.${lane.topic}`)}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-baseline gap-[3px]">
+          <span data-testid="lane-count" className={`text-[30px] font-extrabold leading-none ${INK}`}>
+            {fmt(t, lane.count)}
+          </span>
+          <span className={`text-[12.5px] font-bold ${INK_2}`}>{t(`${NS}.unit`)}</span>
+        </div>
+      </div>
+      {/* the lane's waits as one thin bar: under 12 h, 12 to 24 h, a day or more */}
+      {split.length > 0 ? (
+        <div
+          data-testid="lane-split"
+          role="img"
+          aria-label={BUCKETS.map(
+            (bucket) => `${t(`${NS}.openInquiries.bucket.${bucket}`)} ${lane.buckets[bucket]}`,
+          ).join("、")}
+          className="mb-1 mt-3.5 flex h-1 gap-0.5"
+        >
+          {split.map((bucket) => (
+            <span
+              key={bucket}
+              data-bucket={bucket}
+              // as wide as its share of the lane
+              style={{ flexGrow: lane.buckets[bucket], flexBasis: 0 }}
+              className={`rounded-full ${WAIT_MARK[bucket]}`}
+            />
+          ))}
+        </div>
+      ) : null}
+      {shown.map((item, index) => (
+        <InquiryRow
+          key={item.key}
+          item={item}
+          first={index === 0}
+          open={openIds.has(item.key)}
+          onToggle={onToggle}
+          t={t}
+        />
+      ))}
+      {/* "nothing waiting" only when every shop was read: a shop that failed may still hold some */}
+      {lane.count === 0 && allRead ? (
+        <div
+          className={`mt-3.5 border-t pt-3.5 text-[12.5px] font-semibold text-emerald-700 dark:text-emerald-300 ${HAIRLINE}`}
+        >
+          {t(`${NS}.openInquiries.laneEmpty`)}
+        </div>
+      ) : null}
+      {hiddenCount > 0 || expanded ? (
+        <div className={`mt-auto border-t ${HAIRLINE}`}>
+          <button
+            type="button"
+            onClick={() => onExpand(lane.topic)}
+            aria-expanded={expanded}
+            className={`inline-flex min-h-[44px] items-center gap-1.5 text-[13px] font-bold hover:text-theme-900 dark:hover:text-theme-50 ${INK_2}`}
+          >
+            {expanded ? t(`${NS}.showLess`) : t(`${NS}.openInquiries.laneMore`, { count: hiddenCount })}
+            <span className={`inline-flex transition-transform ${expanded ? "rotate-180" : ""}`}>
+              <StrokeIcon size={14} strokeWidth={2.4} d="m6 9 6 6 6-6" />
+            </span>
+          </button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function toggleIn(setter) {
+  return (key) =>
+    setter((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) {
+        next.add(key);
+      }
+
+      return next;
+    });
+}
+
+// Inquiries waiting for a reply, in four lanes by the category the customer picked, so that
+// whoever handles deliveries or returns finds their own without reading the rest. Below them,
+// a quieter check list of threads closed without a reply. Rendered only once
+// /api/inquiries/open answered with a usable payload.
+function OpenInquiries({ model, t }) {
+  const [expandedLanes, setExpandedLanes] = useState(() => new Set());
+  const [closedOpen, setClosedOpen] = useState(false);
+  const [openIds, setOpenIds] = useState(() => new Set());
+  const toggle = useMemo(() => toggleIn(setOpenIds), []);
+  const toggleLane = useMemo(() => toggleIn(setExpandedLanes), []);
+
+  const hasClosed = model.closedNoReplyCount > 0;
+  const allRead = model.sourceProblems.length === 0;
+
+  return (
+    <section data-testid="open-inquiries" className="flex flex-col px-0.5 pt-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-[22px] gap-y-2.5">
+          <h2 className={`text-[18px] font-extrabold leading-[1.2] ${INK}`}>{t(`${NS}.openInquiries.title`)}</h2>
+          <span className="flex items-baseline gap-1">
+            <span data-testid="inquiries-waiting" className={`text-[34px] font-extrabold leading-none ${INK}`}>
+              {fmtNullable(t, model.waitingCount)}
+            </span>
+            <span className={`text-[13px] font-bold ${INK_2}`}>{t(`${NS}.unit`)}</span>
+          </span>
+          {/* the three groups add up to the total; with nothing waiting there is nothing to split */}
+          {model.buckets && model.waitingCount > 0 ? (
+            <span
+              data-testid="inquiry-buckets"
+              className={`flex flex-wrap items-center gap-x-[18px] gap-y-1.5 text-[13px] font-semibold ${INK_2}`}
+            >
+              {BUCKETS.map((bucket) => (
+                <span key={bucket} data-bucket={bucket} className="inline-flex items-center gap-[7px]">
+                  <span aria-hidden="true" className={`h-2 w-2 rounded-full ${WAIT_MARK[bucket]}`} />
+                  {t(`${NS}.openInquiries.bucket.${bucket}`)}
+                  <span className={`font-extrabold tabular-nums ${INK}`}>{fmt(t, model.buckets[bucket])}</span>
+                </span>
+              ))}
+            </span>
+          ) : null}
+        </div>
+        <span title={model.generatedAtJST || undefined} className={`text-[12.5px] font-medium tabular-nums ${INK_3}`}>
+          {model.updatedTime ? t(`${NS}.openInquiries.updatedAt`, { time: model.updatedTime }) : DASH}
+          {model.intervalMinutes
+            ? ` ・ ${t(`${NS}.openInquiries.updatedEvery`, { minutes: model.intervalMinutes })}`
+            : ""}
+        </span>
+      </div>
+      {model.waiting.length > 0 ? (
+        <div className={`${INQUIRY_GRID} gap-y-8 pt-7`}>
+          {model.lanes.map((lane) => (
+            <InquiryLane
+              key={lane.topic}
+              lane={lane}
+              allRead={allRead}
+              expanded={expandedLanes.has(lane.topic)}
+              onExpand={toggleLane}
+              openIds={openIds}
+              onToggle={toggle}
+              t={t}
+            />
+          ))}
+        </div>
+      ) : null}
+      {/* all clear only when every shop was read: a shop that failed may still hold some */}
+      {model.waiting.length === 0 && model.waitingCount === 0 && allRead ? (
+        <div className="pt-4 text-[13px] font-bold text-emerald-700 dark:text-emerald-300">
+          {t(`${NS}.openInquiries.none`)}
+        </div>
+      ) : null}
+      {!allRead || hasClosed ? (
+        <div
+          className={`mt-5 flex flex-wrap items-center justify-between gap-x-6 border-t text-[12.5px] font-semibold ${HAIRLINE} ${INK_2}`}
+        >
+          {!allRead ? (
+            <span
+              data-testid="inquiry-source-problems"
+              className="inline-flex min-h-[44px] min-w-0 flex-wrap items-center gap-x-1.5"
+            >
+              <span className="inline-flex text-amber-600 dark:text-amber-400">
+                <StrokeIcon size={15} strokeWidth={2.2} d="M12 4 2.5 20h19z M12 10v5 M12 17.5v.5" />
+              </span>
+              <span>{t(`${NS}.openInquiries.sourceProblems`)}</span>
+              {model.sourceProblems.map((source) => (
+                <span key={source.key} title={source.error || undefined} className="inline-flex items-center">
+                  <span className={`font-bold ${INK}`}>{source.shop}</span>
+                  {source.platform === "mercari" ? (
+                    <span className="ml-1 inline-flex">
+                      <PlatformTag platform={source.platform} t={t} />
+                    </span>
+                  ) : null}
+                  <span>（{sourceReason(t, source)}）</span>
+                </span>
+              ))}
+            </span>
+          ) : null}
+          {/* a check list, not an alarm: folded and toned down */}
+          {hasClosed ? (
+            <button
+              type="button"
+              onClick={() => setClosedOpen((prev) => !prev)}
+              aria-expanded={closedOpen}
+              className="ml-auto inline-flex min-h-[44px] items-center gap-1.5 hover:text-theme-900 dark:hover:text-theme-50"
+            >
+              {t(`${NS}.openInquiries.closedNoReply`, {
+                hours: model.closedWindowHours ?? DASH,
+                count: model.closedNoReplyCount,
+              })}
+              <span className={`inline-flex transition-transform ${closedOpen ? "rotate-90" : ""}`}>
+                <StrokeIcon size={14} strokeWidth={2.4} d="m9 6 6 6-6 6" />
+              </span>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {hasClosed && closedOpen ? (
+        <div className={INQUIRY_GRID}>
+          {model.closedNoReply.map((item) => (
+            <InquiryRow key={item.key} item={item} open={openIds.has(item.key)} onToggle={toggle} closed t={t} />
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 function LoadingSkeleton() {
   return (
     <div className="@container flex w-full min-w-0 flex-col gap-3 p-1.5">
@@ -375,15 +818,28 @@ export default function Component({ service }) {
 
   const { data, error, mutate } = useWidgetAPI(widget, "attention", { refreshInterval });
   const { data: logos } = useWidgetAPI(widget, "logos", { refreshInterval: LOGO_REFRESH_INTERVAL });
+  // Its error never reaches the widget: a backend without the endpoint just hides the section.
+  // A failed re-read hides it too, since SWR would otherwise keep showing the last list as current.
+  const {
+    data: inquiriesData,
+    error: inquiriesError,
+    mutate: mutateInquiries,
+  } = useWidgetAPI(widget, "inquiries", { refreshInterval });
   const model = useMemo(() => buildAttentionModel(data, logos), [data, logos]);
+  const inquiries = useMemo(
+    () => (inquiriesError ? null : buildInquiriesModel(inquiriesData, logos)),
+    [inquiriesData, inquiriesError, logos],
+  );
 
   const handleRefresh = useCallback(
     (e) => {
       e.preventDefault();
       e.stopPropagation();
-      mutate(); // re-reads the snapshot only — never triggers an RMS refresh
+      // re-reads the snapshots only — never triggers an RMS refresh
+      mutate();
+      mutateInquiries();
     },
-    [mutate],
+    [mutate, mutateInquiries],
   );
 
   // A narrower filter shows fewer items, so a previous "show all" would silently swallow itself.
@@ -539,6 +995,8 @@ export default function Component({ service }) {
             />
           </div>
         </section>
+
+        {inquiries ? <OpenInquiries model={inquiries} t={t} /> : null}
 
         {/* per-shop board: a card for each shop with something to handle, the rest on one line */}
         {model.shops.length > 0 ? (

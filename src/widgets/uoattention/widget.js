@@ -14,6 +14,9 @@ const widget = {
     logos: {
       endpoint: "api/shops/logos",
     },
+    inquiries: {
+      endpoint: "api/inquiries/open",
+    },
   },
 };
 
