@@ -1354,7 +1354,7 @@
             "moreProducts": "ほか{{count}}点",
             "none": "未回答の問い合わせはありません",
             "laneEmpty": "未回答なし",
-            "laneMore": "ほか {{count}}件を表示",
+            "openList": "一覧を開く",
             "sourceProblems": "取得できない店舗",
             "closedNoReply": "未回答のまま完了（直近{{hours}}時間）{{count}}件",
             "topic": {

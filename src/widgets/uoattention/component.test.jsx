@@ -11,6 +11,8 @@ vi.mock("utils/proxy/use-widget-api", () => ({
   default: useWidgetAPI,
 }));
 
+import { TabContext } from "utils/contexts/tab";
+
 import Component from "./component";
 
 const service = { widget: { type: "uoattention", refreshInterval: 60000 } };
@@ -225,6 +227,13 @@ const lane = (topic) => screen.getAllByTestId("inquiry-lane").find((el) => el.da
 
 function render() {
   return renderWithProviders(<Component service={service} />, { settings: { hideErrors: false } });
+}
+
+// A second widget entry shows the list of inquiries alone, for a tab of its own.
+const listService = { widget: { ...service.widget, view: "inquiries" } };
+
+function renderList() {
+  return renderWithProviders(<Component service={listService} />, { settings: { hideErrors: false } });
 }
 
 describe("widgets/uoattention/component", () => {
@@ -570,17 +579,24 @@ describe("widgets/uoattention/component", () => {
     expect(screen.queryByText("uoattention.openTotal")).not.toBeInTheDocument();
   });
 
-  describe("inquiries awaiting a reply", () => {
-    it("reads the open-inquiries endpoint on the widget's interval", () => {
+  describe("the list of inquiries awaiting a reply (view: inquiries)", () => {
+    it("reads the open-inquiries endpoint on the widget's interval, and not the attention snapshot", () => {
       withInquiries(openInquiries());
-      render();
+      renderList();
 
-      expect(useWidgetAPI).toHaveBeenCalledWith(service.widget, "inquiries", { refreshInterval: 60000 });
+      expect(useWidgetAPI).toHaveBeenCalledWith(listService.widget, "inquiries", { refreshInterval: 60000 });
+      // an empty endpoint is how a widget tells useWidgetAPI to read nothing
+      expect(useWidgetAPI).toHaveBeenCalledWith(listService.widget, "", { refreshInterval: 60000 });
+      expect(useWidgetAPI).not.toHaveBeenCalledWith(listService.widget, "attention", expect.anything());
+      // the list is the whole widget: none of the main view comes with it
+      expect(screen.queryByText("uoattention.openTotal")).not.toBeInTheDocument();
+      expect(screen.queryByText("uoattention.byShop")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("inquiry-summary")).not.toBeInTheDocument();
     });
 
-    it("puts the waiting inquiries in four lanes by topic, between the KPIs and the shop board", () => {
+    it("puts the waiting inquiries in four lanes by topic", () => {
       withInquiries(openInquiries());
-      render();
+      renderList();
 
       expect(screen.getAllByTestId("inquiry-lane").map((el) => el.dataset.topic)).toEqual([
         "delivery",
@@ -608,12 +624,6 @@ describe("widgets/uoattention/component", () => {
       expect(within(mercari).getByText("uoattention.openInquiries.ref.item")).toBeInTheDocument();
 
       expect(screen.getByTestId("inquiries-waiting")).toHaveTextContent("3");
-      expect(screen.getByText("uoattention.byShop").compareDocumentPosition(screen.getByTestId("open-inquiries"))).toBe(
-        Node.DOCUMENT_POSITION_PRECEDING,
-      );
-      expect(
-        screen.getByText("uoattention.openTotal").compareDocumentPosition(screen.getByTestId("open-inquiries")),
-      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     });
 
     it("draws each lane's waits as one bar split by length, and marks only the late rows", () => {
@@ -628,7 +638,7 @@ describe("widgets/uoattention/component", () => {
           ],
         }),
       );
-      render();
+      renderList();
 
       const split = (topic) => within(lane(topic)).queryByTestId("lane-split");
       const parts = (topic) => [...split(topic).children].map((el) => [el.dataset.bucket, el.style.flexGrow]);
@@ -662,7 +672,7 @@ describe("widgets/uoattention/component", () => {
           items: [openInquiry({ id: "d" }), openInquiry({ id: "o", topic: "other", category: "店舗サービス" })],
         }),
       );
-      render();
+      renderList();
 
       expect(screen.queryByText("送料・商品配送")).not.toBeInTheDocument();
       expect(within(lane("other")).getByText("店舗サービス")).toBeInTheDocument();
@@ -678,7 +688,7 @@ describe("widgets/uoattention/component", () => {
           ],
         }),
       );
-      render();
+      renderList();
 
       expect(within(lane("returns")).getByTestId("lane-count")).toHaveTextContent("0");
       expect(screen.queryByText("uoattention.openInquiries.laneEmpty")).not.toBeInTheDocument();
@@ -686,7 +696,7 @@ describe("widgets/uoattention/component", () => {
 
     it("keeps the order number as selectable text and the card free of buttons around it", () => {
       withInquiries(openInquiries());
-      const { container } = render();
+      const { container } = renderList();
 
       // no product is known for these rows, so each falls back to the number to look it up by
       const number = screen.getByText("000000-20261201-0000000001");
@@ -709,7 +719,7 @@ describe("widgets/uoattention/component", () => {
         ],
         4,
       );
-      render();
+      renderList();
 
       const [row] = inquiryRows();
       const line = within(row).getByTestId("inquiry-ref");
@@ -733,7 +743,7 @@ describe("widgets/uoattention/component", () => {
         { url: "https://item.rakuten.co.jp/shopname/case-01", number: "case-01", name: "Synthetic case 01" },
         { url: "https://item.rakuten.co.jp/shopname/film-02", number: "film-02", name: "Synthetic film 02" },
       ]);
-      render();
+      renderList();
 
       const [row] = inquiryRows();
       expect(within(row).queryByTestId("inquiry-more")).not.toBeInTheDocument();
@@ -752,7 +762,7 @@ describe("widgets/uoattention/component", () => {
 
     it("names a product without a public page as plain text, and never links anywhere else", () => {
       withProducts([{ url: "https://evil.example/case-01", number: "case-01", name: "Synthetic case 01" }]);
-      const { container } = render();
+      const { container } = renderList();
 
       expect(within(inquiryRows()[0]).getByText("case-01")).toBeInTheDocument();
       expect(container.querySelectorAll("a")).toHaveLength(0);
@@ -765,7 +775,7 @@ describe("widgets/uoattention/component", () => {
         { shops: [{ shopName: "3911", logoUrl: "https://cabinet.example/3911.jpg" }] },
         { data: openInquiries(), error: undefined },
       );
-      render();
+      renderList();
 
       const logoOf = (row) => row.querySelector("img")?.getAttribute("src");
       const [rakutenRow] = within(lane("delivery")).getAllByTestId("inquiry-row");
@@ -777,7 +787,7 @@ describe("widgets/uoattention/component", () => {
 
     it("expands an excerpt in place when clicked", () => {
       withInquiries(openInquiries());
-      render();
+      renderList();
 
       const excerpt = screen.getByText("long wait");
       expect(excerpt).toHaveClass("line-clamp-2");
@@ -786,7 +796,7 @@ describe("widgets/uoattention/component", () => {
       expect(excerpt).toHaveAttribute("aria-expanded", "true");
     });
 
-    it("opens a lane on its three longest waits and reveals the rest of that lane on demand", () => {
+    it("lists every row of a lane, longest wait first, with nothing to reveal", () => {
       const items = [
         ...Array.from({ length: 5 }, (_, i) =>
           openInquiry({ id: `inq-${i}`, waitingMinutes: 100 + i, excerpt: `inquiry ${i}` }),
@@ -796,23 +806,16 @@ describe("widgets/uoattention/component", () => {
         ),
       ];
       withInquiries(openInquiries({ items, summary: { ...openInquiries().summary, waitingCount: 9 } }));
-      render();
+      renderList();
 
-      const rowsIn = (topic) => within(lane(topic)).queryAllByTestId("inquiry-row");
-      expect(rowsIn("delivery")).toHaveLength(3);
-      expect(rowsIn("returns")).toHaveLength(3);
-      // the longest waits make the preview
-      expect(screen.getByText("inquiry 4")).toBeInTheDocument();
-      expect(screen.queryByText("inquiry 0")).not.toBeInTheDocument();
-
-      fireEvent.click(within(lane("delivery")).getByRole("button", { name: "uoattention.openInquiries.laneMore" }));
-      expect(rowsIn("delivery")).toHaveLength(5);
-      // the other lane stays as it was
-      expect(rowsIn("returns")).toHaveLength(3);
-
-      fireEvent.click(within(lane("delivery")).getByRole("button", { name: "uoattention.showLess" }));
-      expect(rowsIn("delivery")).toHaveLength(3);
-      // a lane with three rows or fewer has nothing to reveal
+      const textsIn = (topic) =>
+        within(lane(topic))
+          .getAllByTestId("inquiry-row")
+          .map((row) => row.querySelector("button").textContent);
+      expect(textsIn("delivery")).toEqual(["inquiry 4", "inquiry 3", "inquiry 2", "inquiry 1", "inquiry 0"]);
+      expect(textsIn("returns")).toEqual(["return 3", "return 2", "return 1", "return 0"]);
+      // the only buttons in a lane are the messages themselves
+      expect(within(lane("delivery")).getAllByRole("button")).toHaveLength(5);
       expect(within(lane("product")).queryByRole("button")).toBeNull();
     });
 
@@ -821,7 +824,7 @@ describe("widgets/uoattention/component", () => {
 
     it("splits the total into three groups that add up, and says when it was read", () => {
       withInquiries(openInquiries());
-      render();
+      renderList();
 
       expect(bucketCounts()).toEqual([
         ["normal", "2"],
@@ -835,7 +838,7 @@ describe("widgets/uoattention/component", () => {
 
     it("counts a day-long wait once, in its own group", () => {
       withInquiries(openInquiries({ summary: { ...openInquiries().summary, over12hCount: 2, over24hCount: 1 } }));
-      render();
+      renderList();
 
       expect(bucketCounts()).toEqual([
         ["normal", "1"],
@@ -846,7 +849,7 @@ describe("widgets/uoattention/component", () => {
 
     it("shows no split when a count behind it is unknown", () => {
       withInquiries(openInquiries({ summary: { ...openInquiries().summary, over24hCount: null } }));
-      render();
+      renderList();
 
       expect(screen.queryByTestId("inquiry-buckets")).not.toBeInTheDocument();
     });
@@ -858,12 +861,12 @@ describe("widgets/uoattention/component", () => {
           summary: { ...openInquiries().summary, waitingCount: 0, over12hCount: 0, closedNoReplyCount: 0 },
         }),
       );
-      render();
+      renderList();
 
       expect(screen.getByText("uoattention.openInquiries.none")).toBeInTheDocument();
       // four empty lanes would say the same thing four times
       expect(screen.queryByTestId("inquiry-lane")).not.toBeInTheDocument();
-      expect(screen.queryByText("uoattention.openInquiries.over12h")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("inquiry-buckets")).not.toBeInTheDocument();
       expect(screen.queryByText("uoattention.openInquiries.closedNoReply")).not.toBeInTheDocument();
     });
 
@@ -879,25 +882,36 @@ describe("widgets/uoattention/component", () => {
           ],
         }),
       );
-      render();
+      renderList();
 
       expect(screen.queryByText("uoattention.openInquiries.none")).not.toBeInTheDocument();
       expect(screen.getByTestId("inquiry-source-problems")).toHaveTextContent("kurumu");
     });
 
-    it("drops the last list when a re-read fails, instead of showing it as current", () => {
+    it("shows the widget's error, not the last list, when a re-read fails", () => {
       mockData(snapshot(), vi.fn(), undefined, { data: openInquiries(), error: new Error("HTTP 502") });
-      render();
+      renderList();
 
       expect(screen.queryByTestId("open-inquiries")).not.toBeInTheDocument();
-      expect(screen.getByText("uoattention.title")).toBeInTheDocument();
+      expect(screen.queryByText("long wait")).not.toBeInTheDocument();
+    });
+
+    it("shows a skeleton until the list arrives, and when the endpoint returns nothing usable", () => {
+      for (const data of [undefined, { ok: false, items: [] }]) {
+        withInquiries(data);
+        const { container, unmount } = renderList();
+
+        expect(screen.queryByTestId("open-inquiries")).not.toBeInTheDocument();
+        expect(container.querySelectorAll(".animate-pulse").length).toBeGreaterThan(0);
+        unmount();
+      }
     });
 
     it("renders an unknown waiting count as a dash, not as zero or as all clear", () => {
       withInquiries(
         openInquiries({ items: [], summary: { waitingCount: null, closedNoReplyCount: null }, sources: [] }),
       );
-      render();
+      renderList();
 
       expect(screen.getByTestId("inquiries-waiting")).toHaveTextContent("—");
       expect(screen.getByTestId("inquiries-waiting")).not.toHaveTextContent("0");
@@ -906,7 +920,7 @@ describe("widgets/uoattention/component", () => {
 
     it("keeps the closed-without-reply list folded until asked", () => {
       withInquiries(openInquiries());
-      render();
+      renderList();
 
       const toggle = screen.getByRole("button", { name: /uoattention\.openInquiries\.closedNoReply/ });
       expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -933,7 +947,7 @@ describe("widgets/uoattention/component", () => {
           ],
         }),
       );
-      render();
+      renderList();
 
       const line = screen.getByTestId("inquiry-source-problems");
       expect(line).toHaveTextContent("kurumu");
@@ -952,7 +966,7 @@ describe("widgets/uoattention/component", () => {
           ],
         }),
       );
-      render();
+      renderList();
 
       const line = screen.getByTestId("inquiry-source-problems");
       expect(line).toHaveTextContent("uoattention.openInquiries.sourceStatus.stale");
@@ -962,26 +976,146 @@ describe("widgets/uoattention/component", () => {
 
     it("shows no source problem line when every source is ready", () => {
       withInquiries(openInquiries());
-      render();
+      renderList();
 
       expect(screen.queryByTestId("inquiry-source-problems")).not.toBeInTheDocument();
     });
 
-    it("leaves the section out, and the rest of the widget intact, when the endpoint fails", () => {
+    it("re-reads the list when its refresh button is clicked", () => {
+      const inquiriesMutate = vi.fn();
+      useWidgetAPI.mockImplementation((_widget, endpoint) => ({
+        data: endpoint === "inquiries" ? openInquiries() : undefined,
+        error: undefined,
+        mutate: endpoint === "inquiries" ? inquiriesMutate : vi.fn(),
+      }));
+      renderList();
+
+      fireEvent.click(screen.getByRole("button", { name: "uoattention.refresh" }));
+
+      expect(inquiriesMutate).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe("the one line about inquiries on the main view", () => {
+    const summary = () => screen.queryByTestId("inquiry-summary");
+
+    it("says how many wait, how long and in which lane, between the KPIs and the shop board", () => {
+      withInquiries(openInquiries());
+      const { container } = render();
+
+      expect(useWidgetAPI).toHaveBeenCalledWith(service.widget, "inquiries", { refreshInterval: 60000 });
+      expect(within(summary()).getByTestId("inquiries-waiting")).toHaveTextContent("3");
+      expect(
+        [...within(summary()).getByTestId("inquiry-buckets").children].map((el) => [
+          el.dataset.bucket,
+          el.lastChild.textContent,
+        ]),
+      ).toEqual([
+        ["normal", "2"],
+        ["warn", "1"],
+        ["critical", "0"],
+      ]);
+      expect(
+        [...within(summary()).getByTestId("inquiry-lane-counts").children].map((el) => [
+          el.dataset.topic,
+          el.lastChild.textContent,
+        ]),
+      ).toEqual([
+        ["delivery", "2"],
+        ["returns", "0"],
+        ["product", "1"],
+        ["other", "0"],
+      ]);
+      // the list itself is on its own tab: no lanes, no rows, no customer text here
+      expect(screen.queryByTestId("open-inquiries")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("inquiry-lane")).not.toBeInTheDocument();
+      expect(inquiryRows()).toHaveLength(0);
+      expect(screen.queryByText("long wait")).not.toBeInTheDocument();
+      expect(container.querySelectorAll("a")).toHaveLength(0);
+
+      expect(screen.getByText("uoattention.byShop").compareDocumentPosition(summary())).toBe(
+        Node.DOCUMENT_POSITION_PRECEDING,
+      );
+      expect(screen.getByText("uoattention.openTotal").compareDocumentPosition(summary())).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+
+    it("opens the inquiry tab when the board names it, the way a click on the tab does", () => {
+      withInquiries(openInquiries());
+      const setActiveTab = vi.fn();
+      const withTab = { widget: { ...service.widget, inquiriesTab: "問い合わせ 一覧" } };
+      renderWithProviders(
+        <TabContext.Provider value={{ activeTab: "", setActiveTab }}>
+          <Component service={withTab} />
+        </TabContext.Provider>,
+        { settings: { hideErrors: false } },
+      );
+
+      fireEvent.click(within(summary()).getByRole("button", { name: "uoattention.openInquiries.openList" }));
+
+      const slug = encodeURIComponent("問い合わせ-一覧");
+      expect(setActiveTab).toHaveBeenCalledWith(slug);
+      expect(window.location.hash).toBe(`#${slug}`);
+      window.location.hash = "";
+    });
+
+    it("offers no way to a tab the board did not name", () => {
+      withInquiries(openInquiries());
+      render();
+
+      expect(within(summary()).queryByRole("button")).toBeNull();
+    });
+
+    it("says so calmly when nothing is waiting, but never while a shop could not be read", () => {
+      const nothing = {
+        items: [],
+        summary: { ...openInquiries().summary, waitingCount: 0, over12hCount: 0, closedNoReplyCount: 0 },
+      };
+      withInquiries(openInquiries(nothing));
+      const { unmount } = render();
+      expect(within(summary()).getByText("uoattention.openInquiries.none")).toBeInTheDocument();
+      expect(within(summary()).queryByTestId("inquiry-lane-counts")).not.toBeInTheDocument();
+      unmount();
+
+      withInquiries(
+        openInquiries({
+          ...nothing,
+          partial: true,
+          sources: [
+            { platform: "rakuten", shopName: "3911", status: "ready", lastError: null, waitingCount: 0 },
+            { platform: "rakuten", shopName: "kurumu", status: "error", lastError: "RMS_API_AUTH_FAILED" },
+          ],
+        }),
+      );
+      render();
+      expect(within(summary()).queryByText("uoattention.openInquiries.none")).not.toBeInTheDocument();
+      expect(within(summary()).getByTestId("inquiry-source-problems")).toHaveTextContent("kurumu");
+    });
+
+    it("drops the line when a re-read fails, instead of showing the last numbers as current", () => {
+      mockData(snapshot(), vi.fn(), undefined, { data: openInquiries(), error: new Error("HTTP 502") });
+      render();
+
+      expect(summary()).not.toBeInTheDocument();
+      expect(screen.getByText("uoattention.title")).toBeInTheDocument();
+    });
+
+    it("leaves the line out, and the rest of the widget intact, when the endpoint fails", () => {
       mockData(snapshot(), vi.fn(), undefined, { data: undefined, error: { message: "HTTP Error", status: 404 } });
       render();
 
-      expect(screen.queryByTestId("open-inquiries")).not.toBeInTheDocument();
+      expect(summary()).not.toBeInTheDocument();
       expect(screen.getByText("uoattention.openTotal")).toBeInTheDocument();
       expect(screen.getByText("uoattention.byShop")).toBeInTheDocument();
     });
 
-    it("leaves the section out when the endpoint returns nothing usable", () => {
+    it("leaves the line out when the endpoint returns nothing usable", () => {
       for (const data of [undefined, { error: { message: "not found" } }, { ok: false, items: [] }]) {
         withInquiries(data);
         const { unmount } = render();
 
-        expect(screen.queryByTestId("open-inquiries")).not.toBeInTheDocument();
+        expect(summary()).not.toBeInTheDocument();
         unmount();
       }
     });

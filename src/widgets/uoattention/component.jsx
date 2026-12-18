@@ -16,20 +16,24 @@
  *   - Mercari Shops' inquiries ride along (mercariInquiries): its shops get a card of their
  *     own beside 楽天's, the headline counts every platform's unanswered inquiries, and
  *     overdue stays 楽天's alone.
- *   - "inquiries" → GET /api/inquiries/open lists what is waiting for a reply, shown in four
- *     lanes by the category the customer picked on 楽天 (delivery / returns / product / other),
- *     so that people other than customer support find their own. The lanes sit straight on
- *     the page, without cards. It is optional: an older
+ *   - "inquiries" → GET /api/inquiries/open lists what is waiting for a reply. The main view
+ *     carries one line about it (how many, how long, in which lane). The list itself, in four
+ *     lanes by the category the customer picked on 楽天 (delivery / returns / product / other)
+ *     so that people other than customer support find their own, is a second widget entry
+ *     with `view: inquiries`, meant for a tab of its own; `inquiriesTab` on the main entry
+ *     names that tab so the line can open it. It is optional: an older
  *     backend answers 404, and then that section is simply absent. Widget-level loading and
  *     error stay tied to /api/attention alone.
  */
 import Container from "components/services/widget/container";
 import { useTranslation } from "next-i18next/pages";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { DASH, buildAttentionModel, isNil } from "./attention-model.mjs";
 import { BUCKETS, buildInquiriesModel } from "./inquiries-model.mjs";
 
+import { slugifyAndEncode } from "components/tab";
+import { TabContext } from "utils/contexts/tab";
 import useWidgetAPI from "utils/proxy/use-widget-api";
 
 const NS = "uoattention";
@@ -359,8 +363,9 @@ function QuietShops({ shops, t }) {
   );
 }
 
-// The inquiry section sits straight on the page, parted by hairlines instead of boxes, and
-// keeps colour for the waits that are late.
+// The inquiry section sits straight on its ground, parted by hairlines instead of boxes, and
+// keeps colour for the waits that are late. Its type follows the review feed below it: 12px
+// headings, 11px for what is read, 10px for what is glanced at.
 const INK = "text-theme-900 dark:text-theme-50";
 const INK_2 = "text-theme-700 dark:text-theme-200";
 // theme-400 would be the quieter grey, but the board's own ground is light enough (a blurred
@@ -376,10 +381,8 @@ const WAIT_MARK = {
   normal: "bg-theme-500 dark:bg-theme-400",
   unknown: "bg-theme-500 dark:bg-theme-400",
 };
-// A lane opens on its three longest waits; the rest is one click away.
-const LANE_PREVIEW_COUNT = 3;
 
-const INQUIRY_GRID = "grid grid-cols-1 gap-x-10 @xl:grid-cols-2 @7xl:grid-cols-4";
+const INQUIRY_GRID = "grid grid-cols-1 gap-x-8 @xl:grid-cols-2 @7xl:grid-cols-4";
 
 function waitText(t, wait) {
   return wait ? t(`${NS}.openInquiries.wait.${wait.unit}`, { count: wait.value }) : DASH;
@@ -429,14 +432,17 @@ function WaitLabel({ item, t }) {
       data-testid="inquiry-wait"
       data-bucket={item.bucket}
       title={item.waitingSinceJST || undefined}
-      className={`inline-flex h-6 shrink-0 items-center tabular-nums ${
+      className={`inline-flex h-[18px] shrink-0 items-center tabular-nums ${
         critical
-          ? "rounded-full bg-rose-600 px-2.5 text-[13px] font-extrabold text-white"
-          : `gap-[7px] text-[14px] ${item.bucket === "warn" ? `font-extrabold ${INK}` : `font-bold ${INK_2}`}`
+          ? "rounded-full bg-rose-600 px-2 text-[10.5px] font-extrabold text-white"
+          : `gap-[5px] text-[11px] ${item.bucket === "warn" ? `font-extrabold ${INK}` : `font-bold ${INK_2}`}`
       }`}
     >
       {critical ? null : (
-        <span aria-hidden="true" className={`h-2 w-2 rounded-full ${WAIT_MARK[item.bucket] || WAIT_MARK.unknown}`} />
+        <span
+          aria-hidden="true"
+          className={`h-1.5 w-1.5 rounded-full ${WAIT_MARK[item.bucket] || WAIT_MARK.unknown}`}
+        />
       )}
       {waitText(t, item.wait)}
     </span>
@@ -460,11 +466,11 @@ function ProductLink({ product }) {
       target="_blank"
       rel="noopener noreferrer"
       title={product.name || undefined}
-      className={`inline-flex min-w-0 items-center gap-1 font-semibold underline decoration-theme-400/60 underline-offset-2 hover:text-theme-900 dark:hover:text-theme-50 ${INK_2}`}
+      className={`inline-flex min-w-0 items-center gap-1 text-[11px] font-semibold underline decoration-theme-400/60 underline-offset-2 hover:text-theme-900 dark:hover:text-theme-50 ${INK_2}`}
     >
       <span className="truncate">{product.label}</span>
       <span className="inline-flex shrink-0">
-        <StrokeIcon size={12} strokeWidth={2.2} d="M9 6h9v9 M18 6 7 17" />
+        <StrokeIcon size={10} strokeWidth={2.2} d="M9 6h9v9 M18 6 7 17" />
       </span>
     </a>
   );
@@ -491,20 +497,22 @@ function InquiryRow({ item, first = false, open, onToggle, closed = false, t }) 
     <div
       data-testid={closed ? "closed-inquiry" : "inquiry-row"}
       // the line above a row parts it from the one before; a lane's first row sits under its bar
-      className={`flex min-w-0 flex-col gap-2 py-3.5 ${first ? "" : `border-t ${HAIRLINE}`}`}
+      className={`flex min-w-0 flex-col gap-1.5 py-2.5 ${first ? "" : `border-t ${HAIRLINE}`}`}
     >
-      <div className="flex min-w-0 items-center justify-between gap-2.5">
+      <div className="flex min-w-0 items-center justify-between gap-2">
         {closed ? (
-          <span className={`inline-flex h-6 shrink-0 items-center gap-1.5 text-[13px] font-bold tabular-nums ${INK_2}`}>
+          <span
+            className={`inline-flex h-[18px] shrink-0 items-center gap-1 text-[10.5px] font-bold tabular-nums ${INK_2}`}
+          >
             <span>{t(`${NS}.openInquiries.closedAt`)}</span>
             <span>{item.closedAtJST || DASH}</span>
           </span>
         ) : (
           <WaitLabel item={item} t={t} />
         )}
-        <span className={`flex min-w-0 items-center gap-1.5 text-[12.5px] font-medium ${INK_3}`}>
-          <ShopLogo name={item.shop} url={item.logoUrl} size={16} />
-          <span className={`truncate font-bold ${INK_2}`}>{item.shop}</span>
+        <span className={`flex min-w-0 items-center gap-1.5 text-[10px] font-medium ${INK_3}`}>
+          <ShopLogo name={item.shop} url={item.logoUrl} size={13} />
+          <span className="truncate text-[11px] font-bold text-theme-800 dark:text-theme-100">{item.shop}</span>
           <PlatformTag platform={item.platform} t={t} />
           <Dot />
           {/* in the closed list every row is "closed", so it says its topic instead */}
@@ -522,7 +530,7 @@ function InquiryRow({ item, first = false, open, onToggle, closed = false, t }) 
           // The customer wrote in Japanese whatever language the dashboard is in. Saying so lets
           // auto-phrase break the lines between phrases instead of in the middle of a word.
           lang="ja"
-          className={`w-full text-left text-[14px] font-medium leading-[1.6] [word-break:auto-phrase] ${INK} ${
+          className={`w-full text-left text-[11px] font-medium leading-relaxed [word-break:auto-phrase] ${INK} ${
             open ? "" : "line-clamp-2"
           }`}
         >
@@ -531,7 +539,7 @@ function InquiryRow({ item, first = false, open, onToggle, closed = false, t }) 
       ) : null}
       <div
         data-testid="inquiry-ref"
-        className={`flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[12px] font-medium tabular-nums ${INK_3}`}
+        className={`flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[10px] font-medium tabular-nums ${INK_3}`}
       >
         {/* the product it is about where that is known, else the number to look it up by */}
         {product ? (
@@ -562,7 +570,7 @@ function InquiryRow({ item, first = false, open, onToggle, closed = false, t }) 
       {open && product ? (
         <div
           data-testid="inquiry-more"
-          className={`flex min-w-0 flex-col gap-1 text-[12px] font-medium tabular-nums ${INK_3}`}
+          className={`flex min-w-0 flex-col gap-1 text-[10px] font-medium tabular-nums ${INK_3}`}
         >
           {otherProducts.map((other) => (
             <div key={other.url || other.label} className="flex min-w-0 items-baseline gap-x-1.5">
@@ -577,52 +585,53 @@ function InquiryRow({ item, first = false, open, onToggle, closed = false, t }) 
   );
 }
 
-// One topic: who should look, how many wait, and how the waits split by length.
-function InquiryLane({ lane, allRead, expanded, onExpand, openIds, onToggle, t }) {
-  const shown = expanded ? lane.items : lane.items.slice(0, LANE_PREVIEW_COUNT);
-  const hiddenCount = lane.items.length - shown.length;
-  const split = BUCKETS.filter((bucket) => lane.buckets[bucket] > 0);
+// The lane's waits as one thin bar: under 12 h, 12 to 24 h, a day or more.
+function WaitSplit({ buckets, t }) {
+  const split = BUCKETS.filter((bucket) => buckets[bucket] > 0);
+  if (split.length === 0) return null;
 
   return (
+    <div
+      data-testid="lane-split"
+      role="img"
+      aria-label={BUCKETS.map((bucket) => `${t(`${NS}.openInquiries.bucket.${bucket}`)} ${buckets[bucket]}`).join("、")}
+      className="flex h-[3px] gap-0.5"
+    >
+      {split.map((bucket) => (
+        <span
+          key={bucket}
+          data-bucket={bucket}
+          // as wide as its share of the lane
+          style={{ flexGrow: buckets[bucket], flexBasis: 0 }}
+          className={`rounded-full ${WAIT_MARK[bucket]}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+// One topic: who should look, how many wait, how the waits split by length, then every row.
+function InquiryLane({ lane, allRead, openIds, onToggle, t }) {
+  return (
     <section data-testid="inquiry-lane" data-topic={lane.topic} className="flex min-w-0 flex-col">
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex items-end justify-between gap-3 pb-2">
         <div className="min-w-0">
-          <h3 className={`text-[16px] font-extrabold leading-[1.3] ${INK}`}>
+          <h3 className={`text-[12px] font-extrabold leading-[1.3] ${INK}`}>
             {t(`${NS}.openInquiries.topic.${lane.topic}`)}
           </h3>
-          <div className={`mt-[3px] text-[12px] font-medium ${INK_3}`}>
+          <div className={`mt-0.5 text-[10px] font-medium ${INK_3}`}>
             {t(`${NS}.openInquiries.topicHint.${lane.topic}`)}
           </div>
         </div>
-        <div className="flex shrink-0 items-baseline gap-[3px]">
-          <span data-testid="lane-count" className={`text-[30px] font-extrabold leading-none ${INK}`}>
+        <div className="flex shrink-0 items-baseline gap-0.5">
+          <span data-testid="lane-count" className={`text-[20px] font-extrabold leading-none ${INK}`}>
             {fmt(t, lane.count)}
           </span>
-          <span className={`text-[12.5px] font-bold ${INK_2}`}>{t(`${NS}.unit`)}</span>
+          <span className={`text-[10px] font-bold ${INK_3}`}>{t(`${NS}.unit`)}</span>
         </div>
       </div>
-      {/* the lane's waits as one thin bar: under 12 h, 12 to 24 h, a day or more */}
-      {split.length > 0 ? (
-        <div
-          data-testid="lane-split"
-          role="img"
-          aria-label={BUCKETS.map(
-            (bucket) => `${t(`${NS}.openInquiries.bucket.${bucket}`)} ${lane.buckets[bucket]}`,
-          ).join("、")}
-          className="mb-1 mt-3.5 flex h-1 gap-0.5"
-        >
-          {split.map((bucket) => (
-            <span
-              key={bucket}
-              data-bucket={bucket}
-              // as wide as its share of the lane
-              style={{ flexGrow: lane.buckets[bucket], flexBasis: 0 }}
-              className={`rounded-full ${WAIT_MARK[bucket]}`}
-            />
-          ))}
-        </div>
-      ) : null}
-      {shown.map((item, index) => (
+      <WaitSplit buckets={lane.buckets} t={t} />
+      {lane.items.map((item, index) => (
         <InquiryRow
           key={item.key}
           item={item}
@@ -635,24 +644,9 @@ function InquiryLane({ lane, allRead, expanded, onExpand, openIds, onToggle, t }
       {/* "nothing waiting" only when every shop was read: a shop that failed may still hold some */}
       {lane.count === 0 && allRead ? (
         <div
-          className={`mt-3.5 border-t pt-3.5 text-[12.5px] font-semibold text-emerald-700 dark:text-emerald-300 ${HAIRLINE}`}
+          className={`border-t pt-2.5 text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-300 ${HAIRLINE}`}
         >
           {t(`${NS}.openInquiries.laneEmpty`)}
-        </div>
-      ) : null}
-      {hiddenCount > 0 || expanded ? (
-        <div className={`mt-auto border-t ${HAIRLINE}`}>
-          <button
-            type="button"
-            onClick={() => onExpand(lane.topic)}
-            aria-expanded={expanded}
-            className={`inline-flex min-h-[44px] items-center gap-1.5 text-[13px] font-bold hover:text-theme-900 dark:hover:text-theme-50 ${INK_2}`}
-          >
-            {expanded ? t(`${NS}.showLess`) : t(`${NS}.openInquiries.laneMore`, { count: hiddenCount })}
-            <span className={`inline-flex transition-transform ${expanded ? "rotate-180" : ""}`}>
-              <StrokeIcon size={14} strokeWidth={2.4} d="m6 9 6 6 6-6" />
-            </span>
-          </button>
         </div>
       ) : null}
     </section>
@@ -671,116 +665,190 @@ function toggleIn(setter) {
     });
 }
 
+// The total and its three wait groups, which add up to it. With nothing waiting, or with a
+// count behind it unknown, there is nothing to split.
+function WaitBuckets({ model, t }) {
+  if (!model.buckets || !(model.waitingCount > 0)) return null;
+
+  return (
+    <span
+      data-testid="inquiry-buckets"
+      className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-semibold ${INK_2}`}
+    >
+      {BUCKETS.map((bucket) => (
+        <span key={bucket} data-bucket={bucket} className="inline-flex items-center gap-[5px]">
+          <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${WAIT_MARK[bucket]}`} />
+          {t(`${NS}.openInquiries.bucket.${bucket}`)}
+          <span className={`font-extrabold tabular-nums ${INK}`}>{fmt(t, model.buckets[bucket])}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+// The shops whose inquiries could not be read, by name: their rows are missing from every count.
+function SourceProblems({ model, t }) {
+  if (model.sourceProblems.length === 0) return null;
+
+  return (
+    <span
+      data-testid="inquiry-source-problems"
+      className={`inline-flex min-w-0 flex-wrap items-center gap-x-1.5 text-[10.5px] font-semibold ${INK_2}`}
+    >
+      <span className="inline-flex text-amber-600 dark:text-amber-400">
+        <StrokeIcon size={13} strokeWidth={2.2} d="M12 4 2.5 20h19z M12 10v5 M12 17.5v.5" />
+      </span>
+      <span>{t(`${NS}.openInquiries.sourceProblems`)}</span>
+      {model.sourceProblems.map((source) => (
+        <span key={source.key} title={source.error || undefined} className="inline-flex items-center">
+          <span className={`font-bold ${INK}`}>{source.shop}</span>
+          {source.platform === "mercari" ? (
+            <span className="ml-1 inline-flex">
+              <PlatformTag platform={source.platform} t={t} />
+            </span>
+          ) : null}
+          <span>（{sourceReason(t, source)}）</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function updatedText(model, t) {
+  return `${model.updatedTime ? t(`${NS}.openInquiries.updatedAt`, { time: model.updatedTime }) : DASH}${
+    model.intervalMinutes ? ` ・ ${t(`${NS}.openInquiries.updatedEvery`, { minutes: model.intervalMinutes })}` : ""
+  }`;
+}
+
+// The main view's one line about inquiries: how many wait, how long, and in which lane. The
+// list itself lives on a tab of its own (a widget with view: inquiries); when the board says
+// which tab that is, the line opens it.
+function InquirySummary({ model, cardCls, onOpenList, t }) {
+  const allRead = model.sourceProblems.length === 0;
+
+  return (
+    <section
+      data-testid="inquiry-summary"
+      className={`flex flex-wrap items-center gap-x-5 gap-y-1.5 px-3 py-2 ${cardCls}`}
+    >
+      <span className="flex items-baseline gap-2">
+        <span className="text-[12px] font-bold text-theme-800 dark:text-theme-100">
+          {t(`${NS}.openInquiries.title`)}
+        </span>
+        <span className="flex items-baseline gap-0.5">
+          <span
+            data-testid="inquiries-waiting"
+            className={`text-[16px] font-extrabold leading-none tabular-nums ${INK}`}
+          >
+            {fmtNullable(t, model.waitingCount)}
+          </span>
+          <span className={`text-[10px] font-bold ${INK_3}`}>{t(`${NS}.unit`)}</span>
+        </span>
+      </span>
+      <WaitBuckets model={model} t={t} />
+      {model.waiting.length > 0 ? (
+        <span
+          data-testid="inquiry-lane-counts"
+          className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-medium ${INK_3}`}
+        >
+          {model.lanes.map((lane) => (
+            <span key={lane.topic} data-topic={lane.topic} className="inline-flex items-baseline gap-1">
+              {t(`${NS}.openInquiries.topic.${lane.topic}`)}
+              <span className={`text-[11px] font-extrabold tabular-nums ${INK}`}>{fmt(t, lane.count)}</span>
+            </span>
+          ))}
+        </span>
+      ) : null}
+      {/* all clear only when every shop was read: a shop that failed may still hold some */}
+      {model.waiting.length === 0 && model.waitingCount === 0 && allRead ? (
+        <span className="text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">
+          {t(`${NS}.openInquiries.none`)}
+        </span>
+      ) : null}
+      <SourceProblems model={model} t={t} />
+      <span className="ml-auto flex items-center gap-3">
+        <span title={model.generatedAtJST || undefined} className={`text-[10px] font-medium tabular-nums ${INK_3}`}>
+          {updatedText(model, t)}
+        </span>
+        {onOpenList ? (
+          <button
+            type="button"
+            onClick={onOpenList}
+            className="inline-flex items-center gap-1 rounded-full border border-theme-300/50 px-2.5 py-1 text-[10.5px] font-bold text-theme-600 transition-colors hover:border-theme-400 hover:bg-theme-200/40 dark:border-theme-600/50 dark:text-theme-300 dark:hover:bg-white/10"
+          >
+            {t(`${NS}.openInquiries.openList`)}
+            <StrokeIcon size={11} strokeWidth={2.4} d="m9 6 6 6-6 6" />
+          </button>
+        ) : null}
+      </span>
+    </section>
+  );
+}
+
 // Inquiries waiting for a reply, in four lanes by the category the customer picked, so that
 // whoever handles deliveries or returns finds their own without reading the rest. Below them,
-// a quieter check list of threads closed without a reply. Rendered only once
-// /api/inquiries/open answered with a usable payload.
-function OpenInquiries({ model, t }) {
-  const [expandedLanes, setExpandedLanes] = useState(() => new Set());
+// a quieter check list of threads closed without a reply. This is the whole of a widget with
+// view: inquiries, which a board puts on a tab of its own.
+function OpenInquiries({ model, onRefresh, t }) {
   const [closedOpen, setClosedOpen] = useState(false);
   const [openIds, setOpenIds] = useState(() => new Set());
   const toggle = useMemo(() => toggleIn(setOpenIds), []);
-  const toggleLane = useMemo(() => toggleIn(setExpandedLanes), []);
 
   const hasClosed = model.closedNoReplyCount > 0;
   const allRead = model.sourceProblems.length === 0;
 
   return (
-    <section data-testid="open-inquiries" className="flex flex-col px-0.5 pt-3">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-[22px] gap-y-2.5">
-          <h2 className={`text-[18px] font-extrabold leading-[1.2] ${INK}`}>{t(`${NS}.openInquiries.title`)}</h2>
-          <span className="flex items-baseline gap-1">
-            <span data-testid="inquiries-waiting" className={`text-[34px] font-extrabold leading-none ${INK}`}>
+    <section data-testid="open-inquiries" className="flex flex-col px-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1.5">
+          <h2 className="text-[12px] font-bold text-theme-800 dark:text-theme-100">{t(`${NS}.openInquiries.title`)}</h2>
+          <span className="flex items-baseline gap-0.5">
+            <span data-testid="inquiries-waiting" className={`text-[20px] font-extrabold leading-none ${INK}`}>
               {fmtNullable(t, model.waitingCount)}
             </span>
-            <span className={`text-[13px] font-bold ${INK_2}`}>{t(`${NS}.unit`)}</span>
+            <span className={`text-[10px] font-bold ${INK_3}`}>{t(`${NS}.unit`)}</span>
           </span>
-          {/* the three groups add up to the total; with nothing waiting there is nothing to split */}
-          {model.buckets && model.waitingCount > 0 ? (
-            <span
-              data-testid="inquiry-buckets"
-              className={`flex flex-wrap items-center gap-x-[18px] gap-y-1.5 text-[13px] font-semibold ${INK_2}`}
-            >
-              {BUCKETS.map((bucket) => (
-                <span key={bucket} data-bucket={bucket} className="inline-flex items-center gap-[7px]">
-                  <span aria-hidden="true" className={`h-2 w-2 rounded-full ${WAIT_MARK[bucket]}`} />
-                  {t(`${NS}.openInquiries.bucket.${bucket}`)}
-                  <span className={`font-extrabold tabular-nums ${INK}`}>{fmt(t, model.buckets[bucket])}</span>
-                </span>
-              ))}
-            </span>
-          ) : null}
+          <WaitBuckets model={model} t={t} />
         </div>
-        <span title={model.generatedAtJST || undefined} className={`text-[12.5px] font-medium tabular-nums ${INK_3}`}>
-          {model.updatedTime ? t(`${NS}.openInquiries.updatedAt`, { time: model.updatedTime }) : DASH}
-          {model.intervalMinutes
-            ? ` ・ ${t(`${NS}.openInquiries.updatedEvery`, { minutes: model.intervalMinutes })}`
-            : ""}
+        <span className="flex items-center gap-2.5">
+          <span title={model.generatedAtJST || undefined} className={`text-[10px] font-medium tabular-nums ${INK_3}`}>
+            {updatedText(model, t)}
+          </span>
+          {onRefresh ? <RefreshButton onRefresh={onRefresh} t={t} /> : null}
         </span>
       </div>
       {model.waiting.length > 0 ? (
-        <div className={`${INQUIRY_GRID} gap-y-8 pt-7`}>
+        <div className={`${INQUIRY_GRID} gap-y-6 pt-4`}>
           {model.lanes.map((lane) => (
-            <InquiryLane
-              key={lane.topic}
-              lane={lane}
-              allRead={allRead}
-              expanded={expandedLanes.has(lane.topic)}
-              onExpand={toggleLane}
-              openIds={openIds}
-              onToggle={toggle}
-              t={t}
-            />
+            <InquiryLane key={lane.topic} lane={lane} allRead={allRead} openIds={openIds} onToggle={toggle} t={t} />
           ))}
         </div>
       ) : null}
       {/* all clear only when every shop was read: a shop that failed may still hold some */}
       {model.waiting.length === 0 && model.waitingCount === 0 && allRead ? (
-        <div className="pt-4 text-[13px] font-bold text-emerald-700 dark:text-emerald-300">
+        <div className="pt-3 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
           {t(`${NS}.openInquiries.none`)}
         </div>
       ) : null}
       {!allRead || hasClosed ? (
         <div
-          className={`mt-5 flex flex-wrap items-center justify-between gap-x-6 border-t text-[12.5px] font-semibold ${HAIRLINE} ${INK_2}`}
+          className={`mt-3 flex min-h-[32px] flex-wrap items-center justify-between gap-x-5 border-t text-[10.5px] font-semibold ${HAIRLINE} ${INK_2}`}
         >
-          {!allRead ? (
-            <span
-              data-testid="inquiry-source-problems"
-              className="inline-flex min-h-[44px] min-w-0 flex-wrap items-center gap-x-1.5"
-            >
-              <span className="inline-flex text-amber-600 dark:text-amber-400">
-                <StrokeIcon size={15} strokeWidth={2.2} d="M12 4 2.5 20h19z M12 10v5 M12 17.5v.5" />
-              </span>
-              <span>{t(`${NS}.openInquiries.sourceProblems`)}</span>
-              {model.sourceProblems.map((source) => (
-                <span key={source.key} title={source.error || undefined} className="inline-flex items-center">
-                  <span className={`font-bold ${INK}`}>{source.shop}</span>
-                  {source.platform === "mercari" ? (
-                    <span className="ml-1 inline-flex">
-                      <PlatformTag platform={source.platform} t={t} />
-                    </span>
-                  ) : null}
-                  <span>（{sourceReason(t, source)}）</span>
-                </span>
-              ))}
-            </span>
-          ) : null}
+          <SourceProblems model={model} t={t} />
           {/* a check list, not an alarm: folded and toned down */}
           {hasClosed ? (
             <button
               type="button"
               onClick={() => setClosedOpen((prev) => !prev)}
               aria-expanded={closedOpen}
-              className="ml-auto inline-flex min-h-[44px] items-center gap-1.5 hover:text-theme-900 dark:hover:text-theme-50"
+              className="ml-auto inline-flex min-h-[32px] items-center gap-1 hover:text-theme-900 dark:hover:text-theme-50"
             >
               {t(`${NS}.openInquiries.closedNoReply`, {
                 hours: model.closedWindowHours ?? DASH,
                 count: model.closedNoReplyCount,
               })}
               <span className={`inline-flex transition-transform ${closedOpen ? "rotate-90" : ""}`}>
-                <StrokeIcon size={14} strokeWidth={2.4} d="m9 6 6 6-6 6" />
+                <StrokeIcon size={12} strokeWidth={2.4} d="m9 6 6 6-6 6" />
               </span>
             </button>
           ) : null}
@@ -818,7 +886,11 @@ export default function Component({ service }) {
   const [feedExpanded, setFeedExpanded] = useState(false);
   const [openReviews, setOpenReviews] = useState(() => new Set());
 
-  const { data, error, mutate } = useWidgetAPI(widget, "attention", { refreshInterval });
+  // A widget with view: inquiries is the list of inquiries alone, on a tab of its own, and
+  // reads nothing else. The main view carries one line about them and can open that tab.
+  const listOnly = widget.view === "inquiries";
+  const tabs = useContext(TabContext);
+  const { data, error, mutate } = useWidgetAPI(widget, listOnly ? "" : "attention", { refreshInterval });
   const { data: logos } = useWidgetAPI(widget, "logos", { refreshInterval: LOGO_REFRESH_INTERVAL });
   // Its error never reaches the widget: a backend without the endpoint just hides the section.
   // A failed re-read hides it too, since SWR would otherwise keep showing the last list as current.
@@ -844,6 +916,14 @@ export default function Component({ service }) {
     [mutate, mutateInquiries],
   );
 
+  const inquiriesTab = widget.inquiriesTab ? slugifyAndEncode(widget.inquiriesTab) : "";
+  const setActiveTab = tabs?.setActiveTab;
+  // the same two steps a click on the tab itself takes
+  const openInquiriesTab = useCallback(() => {
+    setActiveTab(inquiriesTab);
+    window.location.hash = `#${inquiriesTab}`;
+  }, [setActiveTab, inquiriesTab]);
+
   // A narrower filter shows fewer items, so a previous "show all" would silently swallow itself.
   const handleFilter = useCallback((star) => {
     setRatingFilter(star);
@@ -860,6 +940,25 @@ export default function Component({ service }) {
       return next;
     });
   }, []);
+
+  if (listOnly) {
+    // here the list is the widget, so a failed read is the widget's error
+    if (inquiriesError) {
+      return <Container service={service} error={inquiriesError} />;
+    }
+
+    return (
+      <Container service={service}>
+        {inquiries ? (
+          <div className="@container flex w-full min-w-0 flex-col p-1.5">
+            <OpenInquiries model={inquiries} onRefresh={handleRefresh} t={t} />
+          </div>
+        ) : (
+          <LoadingSkeleton />
+        )}
+      </Container>
+    );
+  }
 
   if (error) {
     return <Container service={service} error={error} />;
@@ -998,7 +1097,14 @@ export default function Component({ service }) {
           </div>
         </section>
 
-        {inquiries ? <OpenInquiries model={inquiries} t={t} /> : null}
+        {inquiries ? (
+          <InquirySummary
+            model={inquiries}
+            cardCls={cardCls}
+            onOpenList={inquiriesTab && setActiveTab ? openInquiriesTab : null}
+            t={t}
+          />
+        ) : null}
 
         {/* per-shop board: a card for each shop with something to handle, the rest on one line */}
         {model.shops.length > 0 ? (

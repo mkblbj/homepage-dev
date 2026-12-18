@@ -725,6 +725,28 @@ describe("utils/config/service-helpers", () => {
     expect(state.logger.error).toHaveBeenCalled();
   });
 
+  it("passes uoattention its view and the name of the inquiry tab, and nothing unknown", async () => {
+    const mod = await import("./service-helpers");
+    const { cleanServiceGroups } = mod;
+    const widgetOf = (widget) =>
+      cleanServiceGroups([
+        { name: "g", services: [{ name: "s", widget: { type: "uoattention", ...widget } }], groups: [] },
+      ])[0].services[0].widgets[0];
+
+    expect(
+      widgetOf({
+        url: "http://ec.example.test",
+        refreshInterval: 60000,
+        view: "inquiries",
+        inquiriesTab: " 問い合わせ ",
+      }),
+    ).toMatchObject({ type: "uoattention", refreshInterval: 60000, view: "inquiries", inquiriesTab: "問い合わせ" });
+    // the main view is the default: an unknown view is not passed on
+    expect(widgetOf({ view: "everything" })).not.toHaveProperty("view");
+    expect(widgetOf({})).not.toHaveProperty("view");
+    expect(widgetOf({ inquiriesTab: 3 })).not.toHaveProperty("inquiriesTab");
+  });
+
   it("exposes only the safe uoaisummary polling interval", async () => {
     const mod = await import("./service-helpers");
     const { cleanServiceGroups } = mod;

@@ -468,6 +468,9 @@ export function cleanServiceGroups(groups) {
           defaultGenre,
           genres,
           signal,
+
+          // uoattention
+          inquiriesTab,
         } = widgetData;
 
         let fieldsList = fields;
@@ -665,6 +668,13 @@ export function cleanServiceGroups(groups) {
         }
         if (type === "uorakutensales") {
           if (refreshInterval) widget.refreshInterval = refreshInterval;
+        }
+        if (type === "uoattention") {
+          if (refreshInterval) widget.refreshInterval = refreshInterval;
+          // view "inquiries": only the list of inquiries awaiting a reply, for a tab of its own.
+          // inquiriesTab: the name of that tab, so the summary on the main view can open it.
+          if (view === "inquiries") widget.view = view;
+          if (typeof inquiriesTab === "string" && inquiriesTab.trim()) widget.inquiriesTab = inquiriesTab.trim();
         }
         if (type === "uovacuum") {
           // url, key (HA token) and device stay server-side for the proxy
