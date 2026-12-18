@@ -39,7 +39,9 @@ export function buildWeatherView(payload) {
 }
 
 // The homepage's configured `kobeweather` widget (WeatherAPI, lang=ja) is preferred when present.
-export function buildWeatherViewFromWeatherApi(payload, label = "神戸") {
+// The place name is the one set in settings.yaml (tvboard.weather.label); without it, the name the
+// forecast itself reports for the widget's location.
+export function buildWeatherViewFromWeatherApi(payload, label) {
   const days = payload && !payload.error ? payload.forecast?.forecastday : null;
   if (!Array.isArray(days) || !days[0]?.day) return null;
   const read = (entry) => ({
@@ -51,7 +53,7 @@ export function buildWeatherViewFromWeatherApi(payload, label = "神戸") {
   const today = read(days[0]);
   const tomorrow = days[1]?.day ? read(days[1]) : null;
   return {
-    label,
+    label: label || payload.location?.name || "",
     today,
     tomorrow: tomorrow ? { text: tomorrow.text, max: tomorrow.max, min: tomorrow.min } : null,
   };

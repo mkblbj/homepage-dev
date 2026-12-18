@@ -144,7 +144,7 @@ function PlatformIntro({ platform, intro }) {
   );
 }
 
-export default function ProductImageGuide({ platform, lang, onLangChange, tabHref }) {
+export default function ProductImageGuide({ platform, lang, onLangChange, tabHref, siteTitle = null }) {
   const shell = SHELL[lang];
   const content = GUIDE_CONTENT[platform][lang];
   const ids = PLATFORM_SECTIONS[platform];
@@ -171,7 +171,7 @@ export default function ProductImageGuide({ platform, lang, onLangChange, tabHre
               >
                 <path d="M15 18l-6-6 6-6" />
               </svg>
-              {shell.back}
+              {siteTitle || shell.back}
             </Link>
             <span className={styles.crumbDivider} aria-hidden="true" />
             <span className={styles.crumb}>{shell.crumb}</span>

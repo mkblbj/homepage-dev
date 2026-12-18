@@ -5,6 +5,7 @@ import { platformHref, resolvePlatform } from "components/guide/product-images/p
 import Head from "next/head";
 import { useRouter } from "next/router";
 import { useState } from "react";
+import { getSettings } from "utils/config/config";
 
 const FONTS =
   "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&display=swap";
@@ -15,9 +16,12 @@ const FONTS =
 export async function getServerSideProps({ params, query, req }) {
   const platform = resolvePlatform(params?.platform);
   if (!platform) return { notFound: true };
+  const title = getSettings()?.title;
   return {
     props: {
       platform,
+      // the link back to the dashboard carries the dashboard's own name
+      siteTitle: typeof title === "string" && title.trim() ? title.trim() : null,
       initialLang: resolveGuideLang({
         query,
         cookie: req.headers.cookie,
@@ -27,7 +31,7 @@ export async function getServerSideProps({ params, query, req }) {
   };
 }
 
-export default function ProductImageGuidePage({ platform, initialLang }) {
+export default function ProductImageGuidePage({ platform, initialLang, siteTitle = null }) {
   const router = useRouter();
   const [lang, setLang] = useState(initialLang);
   const shell = SHELL[lang];
@@ -62,6 +66,7 @@ export default function ProductImageGuidePage({ platform, initialLang }) {
         lang={lang}
         onLangChange={changeLang}
         tabHref={(id) => platformHref(id, linkLang)}
+        siteTitle={siteTitle}
       />
     </>
   );
