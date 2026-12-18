@@ -363,13 +363,15 @@ function QuietShops({ shops, t }) {
 // keeps colour for the waits that are late.
 const INK = "text-theme-900 dark:text-theme-50";
 const INK_2 = "text-theme-700 dark:text-theme-200";
-const INK_3 = "text-theme-600 dark:text-theme-400";
+// theme-400 would be the quieter grey, but the board's own ground is light enough (a blurred
+// picture behind a card) to leave it at 3.3:1; theme-300 keeps the small print above 4.5:1.
+const INK_3 = "text-theme-600 dark:text-theme-300";
 const HAIRLINE = "border-theme-300/60 dark:border-white/[0.09]";
 
 // Half a day gets a dot, a day or more a filled label: the two differ in shape and weight,
 // not in hue alone, and the number itself says how long.
 const WAIT_MARK = {
-  critical: "bg-rose-500",
+  critical: "bg-rose-500 dark:bg-rose-400",
   warn: "bg-amber-500 dark:bg-amber-400",
   normal: "bg-theme-500 dark:bg-theme-400",
   unknown: "bg-theme-500 dark:bg-theme-400",
