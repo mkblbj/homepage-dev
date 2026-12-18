@@ -34,6 +34,7 @@ vi.mock("widgets/widgets", () => ({
       api: "{url}/{endpoint}",
       mappings: {
         item: { endpoint: "items/{id}", segments: ["id"] },
+        day: { endpoint: "days/{day}", segments: ["day"], segmentPatterns: { day: /^\d{4}-\d{2}-\d{2}$/ } },
       },
     },
     queryparams: {
@@ -230,6 +231,33 @@ describe("pages/api/services/proxy", () => {
     );
     expect(res3.statusCode).toBe(403);
     expect(res3.body).toEqual({ error: "Unsupported segment" });
+  });
+
+  it("holds a segment to the pattern its mapping gives", async () => {
+    getServiceWidget.mockResolvedValue({ type: "segments" });
+    handlerFn.handler.mockImplementation(async (req, res) => res.status(200).json({ endpoint: req.query.endpoint }));
+
+    const call = async (day) => {
+      const res = createMockRes();
+      await servicesProxy(
+        {
+          method: "GET",
+          query: { group: "g", service: "s", index: "0", endpoint: "day", segments: JSON.stringify({ day }) },
+        },
+        res,
+      );
+      return res;
+    };
+
+    const ok = await call("2026-12-17");
+    expect(ok.statusCode).toBe(200);
+    expect(ok.body).toEqual({ endpoint: "days/2026-12-17" });
+
+    for (const day of ["%2e%2e", "2026-12-17?x=1", "2026-12-17#", "2026-12-1"]) {
+      const res = await call(day);
+      expect(res.statusCode, day).toBe(403);
+      expect(res.body).toEqual({ error: "Unsupported segment" });
+    }
   });
 
   it("adds query params based on mapping params + optionalParams", async () => {
