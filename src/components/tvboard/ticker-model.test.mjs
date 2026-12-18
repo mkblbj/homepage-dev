@@ -4,7 +4,7 @@ import test from "node:test";
 import { buildTickerSegments, buildWeatherView, buildWeatherViewFromWeatherApi, weatherLabelJa } from "./ticker-model.mjs";
 
 const payload = {
-  label: "神戸",
+  label: "東京",
   daily: {
     time: ["2026-10-16", "2026-10-17"],
     weathercode: [0, 3],
@@ -27,7 +27,7 @@ test("weather codes read as everyday Japanese", () => {
 
 test("today and tomorrow come out rounded", () => {
   const w = buildWeatherView(payload);
-  assert.equal(w.label, "神戸");
+  assert.equal(w.label, "東京");
   assert.deepEqual(w.today, { text: "晴れ", max: 23, min: 16, pop: 10 });
   assert.deepEqual(w.tomorrow, { text: "くもり", max: 21, min: 15 });
   assert.equal(buildWeatherView({ error: "x" }), null);
@@ -36,7 +36,7 @@ test("today and tomorrow come out rounded", () => {
 
 test("the homepage's own WeatherAPI forecast (kobeweather) reads the same way", () => {
   const weatherApi = {
-    location: { name: "Kobe" },
+    location: { name: "Tokyo" },
     forecast: {
       forecastday: [
         { date: "2026-10-16", day: { maxtemp_c: 23.4, mintemp_c: 15.6, daily_chance_of_rain: 10, condition: { text: "晴れ" } } },
@@ -44,12 +44,23 @@ test("the homepage's own WeatherAPI forecast (kobeweather) reads the same way", 
       ],
     },
   };
-  const w = buildWeatherViewFromWeatherApi(weatherApi);
-  assert.equal(w.label, "神戸");
+  const w = buildWeatherViewFromWeatherApi(weatherApi, "東京");
+  assert.equal(w.label, "東京");
   assert.deepEqual(w.today, { text: "晴れ", max: 23, min: 16, pop: 10 });
   assert.deepEqual(w.tomorrow, { text: "所により曇り", max: 21, min: 15 });
   assert.equal(buildWeatherViewFromWeatherApi({ error: "x" }), null);
   assert.equal(buildWeatherViewFromWeatherApi({ forecast: { forecastday: [] } }), null);
+});
+
+test("the place name is the configured one, else the forecast's own, never a built-in city", () => {
+  const day = { maxtemp_c: 20, mintemp_c: 10, daily_chance_of_rain: 0, condition: { text: "晴れ" } };
+  const forecast = { forecastday: [{ date: "2026-10-16", day }] };
+  assert.equal(buildWeatherViewFromWeatherApi({ location: { name: "Osaka" }, forecast }, "大阪").label, "大阪");
+  assert.equal(buildWeatherViewFromWeatherApi({ location: { name: "Osaka" }, forecast }).label, "Osaka");
+  assert.equal(buildWeatherViewFromWeatherApi({ location: { name: "Osaka" }, forecast }, null).label, "Osaka");
+  assert.equal(buildWeatherViewFromWeatherApi({ forecast }).label, "");
+  const [segment] = buildTickerSegments({ weather: buildWeatherViewFromWeatherApi({ forecast }), ai: null });
+  assert.equal(segment.tag, "天気");
 });
 
 const ai = {
@@ -66,7 +77,7 @@ test("the ticker carries weather then the AI summary headline and actions", () =
   assert.deepEqual(
     segs.map((s) => [s.key, s.tag]),
     [
-      ["weather", "天気 神戸"],
+      ["weather", "天気 東京"],
       ["ai", "AI 経営サマリー 13:00"],
     ],
   );

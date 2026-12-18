@@ -1,9 +1,10 @@
 import { getSettings } from "utils/config/config";
 import { cachedRequest } from "utils/proxy/http";
 
-// The TV board's forecast. Location comes only from settings.yaml (tvboard.weather), never from
-// the query string, so this route cannot be used to fetch arbitrary coordinates.
-const DEFAULT_WEATHER = { label: "神戸", latitude: 34.6901, longitude: 135.1955 };
+// The TV board's forecast. Location comes only from settings.yaml (tvboard.weather: label,
+// latitude, longitude), never from the query string, so this route cannot be used to fetch
+// arbitrary coordinates. Without that setting it is Tokyo's, and says so.
+const DEFAULT_WEATHER = { label: "東京", latitude: 35.6812, longitude: 139.7671 };
 
 function weatherConfig() {
   const configured = getSettings()?.tvboard?.weather || {};

@@ -23,7 +23,7 @@ function lateDetail(state, stampMs, nowMs) {
 
 // The simplified board (2026-10-19): five things the workshop asked for — today's output,
 // tomorrow, today's Rakuten orders, shipping by courier, and who is working.
-export default function Board({ sources }) {
+export default function Board({ sources, weatherLabel = null }) {
   const clock = useClock();
   useDailyReload(clock);
   const nowMs = clock.getTime();
@@ -86,8 +86,10 @@ export default function Board({ sources }) {
   const weatherState = sourceState(weatherSource, weatherSource.lastOkAt, FRESHNESS.weather, nowMs);
   const weatherView = useMemo(() => {
     if (!weatherSource.data) return null;
-    return sources.weather ? buildWeatherViewFromWeatherApi(weatherSource.data) : buildWeatherView(weatherSource.data);
-  }, [sources.weather, weatherSource.data]);
+    return sources.weather
+      ? buildWeatherViewFromWeatherApi(weatherSource.data, weatherLabel)
+      : buildWeatherView(weatherSource.data);
+  }, [sources.weather, weatherSource.data, weatherLabel]);
   // Judged by when the summary was generated; a service with no summary yet is simply quiet.
   const aiStamp = parseJstStamp(ai.data?.generatedAtJST) ?? (ai.data && !ai.data.summary ? ai.lastOkAt : null);
   const aiFreshness = sourceState(ai, aiStamp, FRESHNESS.aiSummary, nowMs);

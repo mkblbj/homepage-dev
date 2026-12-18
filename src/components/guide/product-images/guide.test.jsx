@@ -5,13 +5,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GUIDE_CONTENT } from "./guide";
 import { GUIDE_IMAGES } from "./images.mjs";
+import { SHELL } from "./content-shell.mjs";
 import { PLATFORM_IDS, PLATFORM_SECTIONS } from "./platforms.mjs";
 
 const { router } = vi.hoisted(() => ({
   router: { pathname: "/guide/product-images/[[...platform]]", query: {}, replace: vi.fn() },
 }));
 
+const { settings } = vi.hoisted(() => ({ settings: { title: "Demo Board" } }));
+
 vi.mock("next/router", () => ({ useRouter: () => router }));
+vi.mock("utils/config/config", () => ({ getSettings: () => settings }));
 vi.mock("next/head", () => ({ default: () => null }));
 
 import ProductImageGuidePage, { getServerSideProps } from "pages/guide/product-images/[[...platform]]";
@@ -101,15 +105,35 @@ describe("pages/guide/product-images", () => {
     getServerSideProps({ params: platform ? { platform } : {}, query, req: { headers } });
 
   it("serves the overview at the bare address and each marketplace at its own path", async () => {
-    await expect(props(undefined)).resolves.toEqual({ props: { platform: "overview", initialLang: "zh" } });
+    await expect(props(undefined)).resolves.toEqual({
+      props: { platform: "overview", initialLang: "zh", siteTitle: "Demo Board" },
+    });
     await expect(props(["amazon"], { lang: "ja" })).resolves.toEqual({
-      props: { platform: "amazon", initialLang: "ja" },
+      props: { platform: "amazon", initialLang: "ja", siteTitle: "Demo Board" },
     });
     await expect(props(["rakuten"], {}, { cookie: "guide_lang=ja" })).resolves.toEqual({
-      props: { platform: "rakuten", initialLang: "ja" },
+      props: { platform: "rakuten", initialLang: "ja", siteTitle: "Demo Board" },
     });
     await expect(props(["yahoo"])).resolves.toEqual({ notFound: true });
     await expect(props(["overview"])).resolves.toEqual({ notFound: true });
+  });
+
+  it("names the dashboard by its configured title, and carries no company name of its own", async () => {
+    settings.title = "  ";
+    await expect(props(undefined)).resolves.toEqual({
+      props: { platform: "overview", initialLang: "zh", siteTitle: null },
+    });
+    settings.title = "Demo Board";
+
+    const { unmount } = render(<ProductImageGuidePage platform="overview" initialLang="zh" siteTitle="Demo Board" />);
+    expect(screen.getByRole("link", { name: "Demo Board" }).getAttribute("href")).toBe("/");
+    unmount();
+    render(<ProductImageGuidePage platform="overview" initialLang="ja" siteTitle={null} />);
+    expect(screen.getByRole("link", { name: SHELL.ja.back }).getAttribute("href")).toBe("/");
+
+    for (const lang of ["zh", "ja"]) {
+      for (const text of [SHELL[lang].back, SHELL[lang].eyebrow]) expect(text).not.toMatch(/UO/);
+    }
   });
 
   it("sends the old Rakuten address to the Rakuten tab, keeping a known language", async () => {

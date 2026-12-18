@@ -4,6 +4,7 @@ import { findWidgetByType } from "components/tvboard/find-widget.mjs";
 import Stage from "components/tvboard/stage";
 import Head from "next/head";
 import { servicesResponse } from "utils/config/api-response";
+import { getSettings } from "utils/config/config";
 
 const FONTS =
   "https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Barlow:wght@500;600;700&family=Noto+Sans+SC:wght@400;700&display=swap";
@@ -15,9 +16,12 @@ const FONTS =
 export async function getServerSideProps({ query }) {
   const groups = await servicesResponse();
   const pick = (type) => findWidgetByType(groups, type);
+  const weatherLabel = getSettings()?.tvboard?.weather?.label;
   return {
     props: {
       display: parseDisplayOptions(query),
+      // the place name shown before the forecast; the board has none built in
+      weatherLabel: typeof weatherLabel === "string" && weatherLabel.trim() ? weatherLabel.trim() : null,
       sources: {
         shipping: pick("uoshippingdashboard"),
         rakuten: pick("uorakutensales"),
@@ -30,7 +34,7 @@ export async function getServerSideProps({ query }) {
   };
 }
 
-export default function TvPage({ sources, display }) {
+export default function TvPage({ sources, display, weatherLabel }) {
   return (
     <>
       <Head>
@@ -42,7 +46,7 @@ export default function TvPage({ sources, display }) {
         <link rel="stylesheet" href={FONTS} />
       </Head>
       <Stage display={display}>
-        <Board sources={sources} />
+        <Board sources={sources} weatherLabel={weatherLabel} />
       </Stage>
     </>
   );
