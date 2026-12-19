@@ -27,6 +27,8 @@ export const TONE = {
 };
 
 const INK = "text-theme-900 dark:text-theme-50";
+const OPEN =
+  "ml-auto inline-flex min-h-[32px] items-center gap-1 rounded-full border border-violet-500/40 bg-violet-500/10 px-3.5 text-[11px] font-bold text-violet-800 transition-colors hover:bg-violet-500/20 dark:border-violet-300/45 dark:text-violet-100";
 const INK_2 = "text-theme-700 dark:text-theme-200";
 const INK_3 = "text-theme-600 dark:text-theme-300";
 
@@ -69,8 +71,9 @@ export function Chevron() {
 
 // `compact` (the main view, under the line about unanswered inquiries) keeps the headline and
 // the five figures and leaves the points and the section links to the list's tab and the page;
-// `className` then gives it the surface of the cards around it.
-export default function ReportSummaryCard({ model, compact = false, className = "" }) {
+// `className` then gives it the surface of the cards around it, and `onOpen` (where the board
+// names the inquiry tab) makes its button go to that tab instead of the reading page.
+export default function ReportSummaryCard({ model, compact = false, className = "", onOpen = null }) {
   const ui = UI[model.lang];
   const sections = [
     { id: "s1", label: ui.s1, count: model.sections.s1, tone: "amber" },
@@ -103,13 +106,17 @@ export default function ReportSummaryCard({ model, compact = false, className = 
             {ui.unread}：{model.unread.join("、")}
           </span>
         ) : null}
-        <a
-          href={reportHref(model.day)}
-          className="ml-auto inline-flex min-h-[32px] items-center gap-1 rounded-full border border-violet-500/40 bg-violet-500/10 px-3.5 text-[11px] font-bold text-violet-800 transition-colors hover:bg-violet-500/20 dark:border-violet-300/45 dark:text-violet-100"
-        >
-          {ui.open}
-          <Chevron />
-        </a>
+        {onOpen ? (
+          <button type="button" onClick={onOpen} className={OPEN}>
+            {ui.openTab}
+            <Chevron />
+          </button>
+        ) : (
+          <a href={reportHref(model.day)} className={OPEN}>
+            {ui.open}
+            <Chevron />
+          </a>
+        )}
       </div>
 
       {model.headline ? <p className={`text-[13.5px] font-bold leading-snug ${INK}`}>{model.headline}</p> : null}
