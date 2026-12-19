@@ -9,6 +9,7 @@ import {
   reportState,
   resolveReportLang,
   shiftDay,
+  splitQuote,
 } from "./report-model.mjs";
 
 // Synthetic only: invented shops, numbers and wording, never real customer text (public repo).
@@ -204,6 +205,72 @@ describe("inquiry report model", () => {
     assert.equal(model.productIssues[0].kindLabel, "品質不良");
     assert.equal(model.issues.length, 3);
     assert.equal(model.issues[1].certainty, "要確認");
+  });
+
+  it("puts each conversation, masked as the AI read it, beside its findings", () => {
+    const threads = {
+      ok: true,
+      day: "2026-12-17",
+      threads: {
+        t1: {
+          platform: "rakuten",
+          shop: "本店",
+          messages: [
+            {
+              from: "customer",
+              at: "12/17 10:00",
+              onDay: true,
+              attachments: 1,
+              text: "〇〇です。\r\n\n\n\nいつ届きますか",
+            },
+            { from: "merchant?", at: "12/17 11:00", onDay: true, attachments: 0, text: "確認します" },
+            { from: "shop", at: "12/17 12:00", text: null },
+          ],
+        },
+        a: { platform: "mercari", shop: "本店", messages: [] },
+        b: {
+          platform: "rakuten",
+          shop: "2号店",
+          messages: [{ from: "shop", at: "", text: "x" }],
+        },
+      },
+    };
+    const model = buildReportModel(report(), "zh", null, threads);
+    const talk = model.now[0].talk;
+    // what is not a message is left out; runs of empty lines fold into one
+    assert.deepEqual(talk.messages, [
+      { from: "customer", at: "12/17 10:00", onDay: true, attachments: 1, text: "〇〇です。\n\nいつ届きますか" },
+      { from: "customer", at: "12/17 11:00", onDay: true, attachments: 0, text: "確認します" },
+    ]);
+    // a thread the report names but the conversations do not: nothing to show
+    assert.equal(model.now[1].talk, null);
+    // a typo lists the conversations it was found in, with the shop each one knows
+    assert.deepEqual(
+      model.typos[0].threads.map((item) => [item.id, item.shop, item.platform, item.talk?.messages.length ?? 0]),
+      [
+        ["a", "本店・煤炉", "mercari", 0],
+        ["b", "2号店", "rakuten", 1],
+        ["c", "", "rakuten", 0],
+      ],
+    );
+    // the conversations of another day are not this report's
+    assert.equal(buildReportModel(report(), "zh", null, { ...threads, day: "2026-12-16" }).now[0].talk, null);
+    // the shop filter knows each shop's platform, for its logo
+    assert.deepEqual(model.shops.at(-1), { shop: "本店・煤炉", count: 1, platform: "mercari", shopName: "本店" });
+  });
+
+  it("finds the excerpt a suggestion quotes in the reply, after the same folding the AI read", () => {
+    assert.deepEqual(splitQuote("前文。ご確認ください。後文", "ご確認ください"), [
+      { text: "前文。", mark: false },
+      { text: "ご確認ください", mark: true },
+      { text: "。後文", mark: false },
+    ]);
+    assert.deepEqual(splitQuote("ABC123です", "ＡＢＣ１２３…"), [
+      { text: "ABC123", mark: true },
+      { text: "です", mark: false },
+    ]);
+    assert.deepEqual(splitQuote("本文", "見当たらない"), [{ text: "本文", mark: false }]);
+    assert.deepEqual(splitQuote("本文", "本"), [{ text: "本文", mark: false }], "one character marks nothing");
   });
 
   it("returns nothing for an answer that is not a report", () => {

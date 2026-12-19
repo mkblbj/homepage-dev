@@ -1,8 +1,8 @@
 import { useRouter } from "next/router";
-import { useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 
-import { openListUrl, reportUrl } from "./report-api";
+import { logosUrl, openListUrl, reportUrl, threadsUrl } from "./report-api";
 import {
   UI,
   buildReportModel,
@@ -12,8 +12,12 @@ import {
   reportLangCookie,
   reportState,
   shiftDay,
+  splitQuote,
 } from "./report-model.mjs";
 import { ReportIcon } from "./summary-card";
+
+import ShopLogo from "widgets/uoattention/shop-logo";
+import { MERCARI_LOGO } from "widgets/uorakutensales/platform-logos.mjs";
 
 // The full お問い合わせ日報 for one day (/inquiry-report?day=YYYY-MM-DD; the newest without a
 // day). A table of contents stays beside the report while it scrolls; on a phone it sits above.
@@ -26,6 +30,29 @@ const FONT_STACK = {
   zh: "Manrope, 'Noto Sans SC', 'Noto Sans JP', sans-serif",
 };
 const OPEN_LIST_REFRESH = 300000;
+const LOGO_REFRESH = 1800000;
+// The original conversation shows its latest messages; older ones open on request.
+const RECENT_MESSAGES = 4;
+// A long reply (a template with its signature) shows its start until it is opened.
+const LONG_MESSAGE = 360;
+
+// shopName → logo URL, from EC Manager's shop list; Mercari shops wear Mercari's mark.
+const LogoContext = createContext(new Map());
+
+function useShopLogo(item) {
+  const logos = useContext(LogoContext);
+  return item.platform === "mercari" ? MERCARI_LOGO : logos.get(item.shopName) || null;
+}
+
+function ShopName({ item, size = 16, className = "text-[12px] font-bold text-slate-100" }) {
+  const url = useShopLogo(item);
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <ShopLogo name={item.shopName} url={url} size={size} />
+      <span className={className}>{item.shop}</span>
+    </span>
+  );
+}
 
 const TONE_TEXT = {
   amber: "text-amber-300",
@@ -67,7 +94,7 @@ function Chip({ tone = "plain", children }) {
 function Reference({ item, ui }) {
   return (
     <>
-      <span className="text-[12px] font-bold text-slate-100">{item.shop}</span>
+      <ShopName item={item} />
       {item.product ? (
         <span className="text-[11.5px] text-slate-300">
           {ui.item}{" "}
@@ -95,19 +122,116 @@ function Reference({ item, ui }) {
   );
 }
 
-function Finding({ item, ui, chips = null, quote = null, dim = false }) {
+function Bubble({ message, quote, ui }) {
+  const customer = message.from === "customer";
+  const parts = customer ? null : splitQuote(message.text, quote);
+  const marked = Boolean(parts?.some((part) => part.mark));
+  const characters = Array.from(message.text);
+  const long = !marked && characters.length > LONG_MESSAGE;
+  const [full, setFull] = useState(false);
+  let body = long && !full ? `${characters.slice(0, LONG_MESSAGE).join("")}…` : message.text;
+  if (marked) {
+    body = parts.map((part, index) =>
+      part.mark ? (
+        // eslint-disable-next-line react/no-array-index-key
+        <mark key={index} className="rounded bg-sky-400/30 px-0.5 text-slate-50">
+          {part.text}
+        </mark>
+      ) : (
+        part.text
+      ),
+    );
+  }
   return (
-    <article className={`flex flex-col gap-1.5 px-3.5 py-3 ${CARD} ${dim ? "opacity-60" : ""}`}>
+    <div className={`flex flex-col gap-1 ${customer ? "items-start" : "items-end"}`}>
+      <span className="text-[10.5px] text-slate-400">
+        <b className={customer ? "text-amber-200" : "text-sky-200"}>{customer ? ui.customer : ui.shopSide}</b>{" "}
+        <span className="tabular-nums">{message.at}</span>
+        {message.onDay ? <span className="ml-1.5 rounded bg-white/10 px-1 text-slate-200">{ui.onDay}</span> : null}
+        {message.attachments ? <span className="ml-1.5">{ui.attachments(message.attachments)}</span> : null}
+      </span>
+      <div
+        data-from={message.from}
+        className={`max-w-[94%] whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-[12.5px] leading-relaxed text-slate-100 ${
+          customer ? "rounded-tl-sm bg-white/[0.07]" : "rounded-tr-sm bg-sky-500/[0.12]"
+        }`}
+      >
+        {body}
+        {long && !full ? (
+          <button
+            type="button"
+            onClick={() => setFull(true)}
+            className="ml-1.5 text-[11.5px] font-semibold text-sky-300 underline hover:text-sky-100"
+          >
+            {ui.fullText}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+// The conversation as it was written (masked), opened on request: the latest messages first
+// shown, older ones on a further click.
+function Original({ messages, quote, ui }) {
+  const [open, setOpen] = useState(false);
+  const [earlier, setEarlier] = useState(false);
+  const hidden = earlier ? 0 : Math.max(0, messages.length - RECENT_MESSAGES);
+  return (
+    <div className={open ? "rounded-lg border border-white/[0.08] bg-black/20" : "-my-0.5"}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={`flex min-h-[28px] items-center gap-1.5 text-left text-[11.5px] font-semibold text-slate-400 hover:text-slate-100 ${
+          open ? "w-full px-2.5 text-slate-200" : ""
+        }`}
+      >
+        <span aria-hidden="true" className={`inline-block transition-transform ${open ? "rotate-90" : ""}`}>
+          ▸
+        </span>
+        {ui.original(messages.length)}
+      </button>
+      {open ? (
+        <div className="flex flex-col gap-2.5 border-t border-white/[0.08] p-2.5">
+          <p className="text-[10.5px] text-slate-400">{ui.masked}</p>
+          {hidden ? (
+            <button
+              type="button"
+              onClick={() => setEarlier(true)}
+              className="self-center text-[11.5px] font-semibold text-slate-300 underline hover:text-slate-100"
+            >
+              {ui.earlier(hidden)}
+            </button>
+          ) : null}
+          {messages.slice(hidden).map((message, index) => (
+            // eslint-disable-next-line react/no-array-index-key
+            <Bubble key={`${hidden + index}-${message.at}`} message={message} quote={quote} ui={ui} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// A finding: what it is about, the note (which quotes both sides where the AI wrote one), and
+// the conversation itself on request. A quoted excerpt is marked in the original; without the
+// original it stands under the note.
+function Finding({ item, ui, chips = null, quote = null, dim = false }) {
+  const messages = item.talk?.messages ?? [];
+  return (
+    <article className={`flex flex-col gap-2 px-3.5 py-3 ${CARD} ${dim ? "opacity-60" : ""}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {chips}
         <Reference item={item} ui={ui} />
       </div>
       {item.text ? <p className="text-[13px] leading-relaxed text-slate-200">{item.text}</p> : null}
-      {quote ? (
+      {quote && !messages.length ? (
         <p className="rounded-lg bg-white/[0.05] px-2.5 py-1.5 text-[12px] leading-relaxed text-slate-300">
           {ui.quote}「{quote}」
         </p>
       ) : null}
+      {messages.length ? <Original messages={messages} quote={quote} ui={ui} /> : null}
     </article>
   );
 }
@@ -118,7 +242,7 @@ function FilterButton({ on, tone, onClick, children }) {
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`min-h-[30px] rounded-full border px-3 text-[11.5px] font-semibold transition-colors ${
+      className={`inline-flex min-h-[30px] items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-semibold transition-colors ${
         on ? FILTER_ON[tone] : "border-white/[0.12] text-slate-300 hover:border-white/25 hover:text-slate-100"
       }`}
     >
@@ -376,7 +500,7 @@ function FollowUps({ model, ui }) {
           </FilterButton>
           {model.shops.map((entry) => (
             <FilterButton key={entry.shop} on={shop === entry.shop} tone="amber" onClick={() => setShop(entry.shop)}>
-              {entry.shop} {entry.count}
+              <ShopName item={entry} size={15} className="" /> {entry.count}
             </FilterButton>
           ))}
           {model.handledCount > 0 ? (
@@ -420,18 +544,9 @@ function FollowUps({ model, ui }) {
         {ui.due}（{model.promisesDue.length}）
       </SubTitle>
       {model.promisesDue.length ? (
-        <div className={`flex flex-col divide-y divide-white/[0.08] ${CARD}`}>
-          {model.promisesDue.map((item) => (
-            <div
-              key={`${item.id}-${item.text}`}
-              className="flex flex-wrap gap-x-3 gap-y-1 px-3.5 py-2.5 text-[12.5px] leading-relaxed"
-            >
-              <b className="text-amber-300">{item.due}</b>
-              <Reference item={item} ui={ui} />
-              <span className="basis-full text-slate-200">{item.text}</span>
-            </div>
-          ))}
-        </div>
+        model.promisesDue.map((item) => (
+          <Finding key={`${item.id}-${item.text}`} item={item} ui={ui} chips={<Chip tone="amber">{item.due}</Chip>} />
+        ))
       ) : (
         <None ui={ui} />
       )}
@@ -488,58 +603,22 @@ function ReplySuggestions({ model, ui }) {
         {ui.slow}（{model.slow.length}）
       </SubTitle>
       {model.slow.length ? (
-        <div className="overflow-x-auto rounded-[10px]">
-          <table className="w-full min-w-[560px] border-separate border-spacing-0 overflow-clip rounded-[10px] bg-black/25 text-[12px]">
-            <thead>
-              <tr className="text-left text-[11px] text-slate-300">
-                <th scope="col" className="w-[34%] border-b border-white/[0.08] bg-white/[0.04] px-2.5 py-2 font-bold">
-                  {ui.inquiry}
-                </th>
-                <th scope="col" className="w-[16%] border-b border-white/[0.08] bg-white/[0.04] px-2.5 py-2 font-bold">
-                  {ui.shop}
-                </th>
-                <th scope="col" className="w-[18%] border-b border-white/[0.08] bg-white/[0.04] px-2.5 py-2 font-bold">
-                  {ui.asked}
-                </th>
-                <th scope="col" className="w-[18%] border-b border-white/[0.08] bg-white/[0.04] px-2.5 py-2 font-bold">
-                  {ui.replied}
-                </th>
-                <th
-                  scope="col"
-                  className="w-[14%] border-b border-white/[0.08] bg-white/[0.04] px-2.5 py-2 text-right font-bold"
-                >
-                  {ui.elapsed}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="text-slate-200 [&_tr:last-child_td]:border-b-0">
-              {model.slow.map((item) => (
-                <tr key={item.id}>
-                  <td className="select-all border-b border-white/[0.08] px-2.5 py-2">{item.id}</td>
-                  <td className="border-b border-white/[0.08] px-2.5 py-2">{item.shop}</td>
-                  <td className="border-b border-white/[0.08] px-2.5 py-2 tabular-nums">{item.askedAt}</td>
-                  <td className="border-b border-white/[0.08] px-2.5 py-2 tabular-nums">{item.repliedAt}</td>
-                  <td className="border-b border-white/[0.08] px-2.5 py-2 text-right font-bold tabular-nums text-sky-300">
-                    {item.hours !== null ? ui.hours(item.hours) : "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        model.slow.map((item, index) => (
+          <Finding
+            // eslint-disable-next-line react/no-array-index-key
+            key={`${item.id}-${index}`}
+            item={{ ...item, text: ui.span(item.askedAt, item.repliedAt) }}
+            ui={ui}
+            chips={<Chip tone="sky">{item.hours !== null ? ui.hours(item.hours) : "—"}</Chip>}
+          />
+        ))
       ) : (
         <None ui={ui} />
       )}
 
       <SubTitle id="s2t">{ui.typos}</SubTitle>
       {model.typos.length ? (
-        <div className={`flex flex-col gap-1.5 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-slate-200 ${CARD}`}>
-          {model.typos.map((typo) => (
-            <span key={typo.wrong}>
-              「{typo.wrong}」→「{typo.right}」<b className="ml-1 text-sky-300">×{typo.count}</b>
-            </span>
-          ))}
-        </div>
+        model.typos.map((typo) => <TypoRow key={typo.wrong} typo={typo} ui={ui} />)
       ) : (
         <None ui={ui} />
       )}
@@ -561,6 +640,31 @@ function ReplySuggestions({ model, ui }) {
         <None ui={ui} />
       )}
     </section>
+  );
+}
+
+// A template typo, and on request the conversations it was found in.
+function TypoRow({ typo, ui }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={`flex flex-col gap-2 px-3.5 py-2.5 ${CARD}`}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] leading-relaxed text-slate-200">
+        <span>
+          「{typo.wrong}」→「{typo.right}」<b className="ml-1 text-sky-300">×{typo.count}</b>
+        </span>
+        {typo.threads.length ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="ml-auto text-[11.5px] font-semibold text-slate-300 underline hover:text-slate-100"
+          >
+            {ui.typoWhere(typo.threads.length)}
+          </button>
+        ) : null}
+      </div>
+      {open ? typo.threads.map((item) => <Finding key={item.id} item={{ ...item, text: "" }} ui={ui} />) : null}
+    </div>
   );
 }
 
@@ -686,7 +790,17 @@ export default function InquiryReport({ widget, initialDay = null, initialLang =
   const { data, error } = useSWR(reportUrl(widget, day));
   const { data: open } = useSWR(openListUrl(widget), { refreshInterval: OPEN_LIST_REFRESH });
   const state = widget ? reportState(data, error) : "error";
-  const model = useMemo(() => (state === "ok" ? buildReportModel(data, lang, open) : null), [state, data, lang, open]);
+  // the conversations go with the day the report turned out to be (the newest has no day asked)
+  const { data: threads } = useSWR(state === "ok" ? threadsUrl(widget, data.day) : null);
+  const { data: logoList } = useSWR(logosUrl(widget), { refreshInterval: LOGO_REFRESH });
+  const logos = useMemo(
+    () => new Map((logoList?.shops || []).map((shop) => [shop.shopName, shop.logoUrl || null])),
+    [logoList],
+  );
+  const model = useMemo(
+    () => (state === "ok" ? buildReportModel(data, lang, open, threads) : null),
+    [state, data, lang, open, threads],
+  );
 
   const latest = latestReportDay();
   const currentDay = model?.day || day;
@@ -713,60 +827,62 @@ export default function InquiryReport({ widget, initialDay = null, initialLang =
     : null;
 
   return (
-    <div
-      lang={lang === "zh" ? "zh-Hans" : "ja"}
-      style={{ fontFamily: FONT_STACK[lang] }}
-      className="min-h-screen bg-[#1e293b] text-slate-200"
-    >
-      <div className="mx-auto flex max-w-[1360px] flex-col gap-3.5 px-3 pb-14 pt-6 sm:px-6 lg:px-10">
-        <Header
-          ui={ui}
-          lang={lang}
-          onLang={changeLang}
-          currentDay={currentDay}
-          latest={latest}
-          onDay={changeDay}
-          meta={meta}
-        />
-        {state === "loading" ? <Message>{ui.loading}</Message> : null}
-        {state === "missing" ? <Message>{ui.noReport(currentDay ? dayLabel(currentDay, lang) : "")}</Message> : null}
-        {state === "error" ? <Message>{ui.loadError}</Message> : null}
-        {model ? (
-          <>
-            <Kpis model={model} />
-            {model.unread.length > 0 ? (
-              <p className="text-[11.5px] font-semibold text-amber-300">
-                {ui.unread}：{model.unread.join("、")}
-              </p>
-            ) : null}
-            <div className="flex flex-wrap items-start gap-5">
-              <Toc model={model} ui={ui} />
-              <main className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
-                <section
-                  id="pts"
-                  aria-label={ui.points}
-                  className={`flex scroll-mt-4 flex-col gap-2.5 px-[18px] py-4 ${PANEL}`}
-                >
-                  {model.headline ? (
-                    <p className="text-[16px] font-bold leading-normal text-slate-50">{model.headline}</p>
-                  ) : null}
-                  {model.points.length ? (
-                    <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-[13px] leading-relaxed text-slate-200">
-                      {model.points.map((point, index) => (
-                        // eslint-disable-next-line react/no-array-index-key
-                        <li key={index}>{point}</li>
-                      ))}
-                    </ol>
-                  ) : null}
-                </section>
-                <FollowUps key={`now-${model.day}`} model={model} ui={ui} />
-                <ReplySuggestions key={`cs-${model.day}`} model={model} ui={ui} />
-                <BusinessNotes model={model} ui={ui} />
-              </main>
-            </div>
-          </>
-        ) : null}
+    <LogoContext.Provider value={logos}>
+      <div
+        lang={lang === "zh" ? "zh-Hans" : "ja"}
+        style={{ fontFamily: FONT_STACK[lang] }}
+        className="min-h-screen bg-[#1e293b] text-slate-200"
+      >
+        <div className="mx-auto flex max-w-[1360px] flex-col gap-3.5 px-3 pb-14 pt-6 sm:px-6 lg:px-10">
+          <Header
+            ui={ui}
+            lang={lang}
+            onLang={changeLang}
+            currentDay={currentDay}
+            latest={latest}
+            onDay={changeDay}
+            meta={meta}
+          />
+          {state === "loading" ? <Message>{ui.loading}</Message> : null}
+          {state === "missing" ? <Message>{ui.noReport(currentDay ? dayLabel(currentDay, lang) : "")}</Message> : null}
+          {state === "error" ? <Message>{ui.loadError}</Message> : null}
+          {model ? (
+            <>
+              <Kpis model={model} />
+              {model.unread.length > 0 ? (
+                <p className="text-[11.5px] font-semibold text-amber-300">
+                  {ui.unread}：{model.unread.join("、")}
+                </p>
+              ) : null}
+              <div className="flex flex-wrap items-start gap-5">
+                <Toc model={model} ui={ui} />
+                <main className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
+                  <section
+                    id="pts"
+                    aria-label={ui.points}
+                    className={`flex scroll-mt-4 flex-col gap-2.5 px-[18px] py-4 ${PANEL}`}
+                  >
+                    {model.headline ? (
+                      <p className="text-[16px] font-bold leading-normal text-slate-50">{model.headline}</p>
+                    ) : null}
+                    {model.points.length ? (
+                      <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-[13px] leading-relaxed text-slate-200">
+                        {model.points.map((point, index) => (
+                          // eslint-disable-next-line react/no-array-index-key
+                          <li key={index}>{point}</li>
+                        ))}
+                      </ol>
+                    ) : null}
+                  </section>
+                  <FollowUps key={`now-${model.day}`} model={model} ui={ui} />
+                  <ReplySuggestions key={`cs-${model.day}`} model={model} ui={ui} />
+                  <BusinessNotes model={model} ui={ui} />
+                </main>
+              </div>
+            </>
+          ) : null}
+        </div>
       </div>
-    </div>
+    </LogoContext.Provider>
   );
 }

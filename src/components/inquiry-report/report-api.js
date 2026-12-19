@@ -12,6 +12,16 @@ export function reportUrl(widget, day) {
   return `${formatProxyUrl(widget, "auditDay")}&segments=${encodeURIComponent(JSON.stringify({ day }))}`;
 }
 
+// The masked conversations of a day's report, which the page shows beside each finding.
+export function threadsUrl(widget, day) {
+  if (!widget || !isDay(day)) return null;
+  return `${formatProxyUrl(widget, "auditThreads")}&segments=${encodeURIComponent(JSON.stringify({ day }))}`;
+}
+
+export function logosUrl(widget) {
+  return widget ? formatProxyUrl(widget, "logos") : null;
+}
+
 export function openListUrl(widget) {
   return widget ? formatProxyUrl(widget, "inquiries") : null;
 }
