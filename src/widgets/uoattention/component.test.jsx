@@ -1193,7 +1193,7 @@ describe("widgets/uoattention/component", () => {
       });
     }
 
-    it("reads the newest report slowly, and only on the list's tab", () => {
+    it("reads the newest report slowly, on the list's tab and on the main view", () => {
       withReport(dailyReport());
       renderList();
       expect(useWidgetAPI).toHaveBeenCalledWith(listService.widget, "audit", { refreshInterval: 600000 });
@@ -1201,7 +1201,33 @@ describe("widgets/uoattention/component", () => {
       vi.clearAllMocks();
       mockData(snapshot());
       render();
-      expect(useWidgetAPI).not.toHaveBeenCalledWith(service.widget, "audit", expect.anything());
+      expect(useWidgetAPI).toHaveBeenCalledWith(service.widget, "audit", { refreshInterval: 600000 });
+    });
+
+    it("sets the headline and the five figures under the line about inquiries on the main view", () => {
+      const snap = snapshot();
+      useWidgetAPI.mockImplementation((_widget, endpoint) => {
+        if (endpoint === "inquiries") return { data: openInquiries(), error: undefined, mutate: vi.fn() };
+        if (endpoint === "audit") return { data: dailyReport(), error: undefined, mutate: vi.fn() };
+        if (endpoint === "logos") return { data: undefined, error: undefined, mutate: vi.fn() };
+
+        return { data: snap, error: undefined, mutate: vi.fn() };
+      });
+      render();
+
+      const card = screen.getByTestId("inquiry-report-card");
+      expect(card).toHaveAttribute("data-compact", "true");
+      // right after the line about unanswered inquiries
+      expect(screen.getByTestId("inquiry-summary").nextElementSibling).toBe(card);
+      expect(within(card).getByText("見出しの一文")).toBeInTheDocument();
+      expect(within(card).getAllByTestId("report-kpi")).toHaveLength(5);
+      expect(within(card).getByRole("link", { name: /日報を開く/ })).toHaveAttribute(
+        "href",
+        "/inquiry-report?day=2026-12-17",
+      );
+      // the points and the way into each part stay on the list's tab and the page
+      expect(within(card).queryByText("要点その一")).not.toBeInTheDocument();
+      expect(within(card).queryByRole("link", { name: /本日のフォロー事項/ })).not.toBeInTheDocument();
     });
 
     it("shows the headline, the five figures, the points and the way into each part", () => {

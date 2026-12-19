@@ -914,8 +914,9 @@ export default function Component({ service }) {
     () => (inquiriesError ? null : buildInquiriesModel(inquiriesData, logos)),
     [inquiriesData, inquiriesError, logos],
   );
-  // The daily report heads the list's tab. No report yet (or an older backend) leaves it out.
-  const { data: reportData, error: reportError } = useWidgetAPI(widget, listOnly ? "audit" : "", {
+  // The daily report heads the list's tab, and its figures sit under the line about inquiries
+  // on the main view. No report yet (or an older backend) leaves it out.
+  const { data: reportData, error: reportError } = useWidgetAPI(widget, "audit", {
     refreshInterval: REPORT_REFRESH_INTERVAL,
   });
   const reportLang = normalizeLang(i18n?.language) || "ja";
@@ -1125,6 +1126,7 @@ export default function Component({ service }) {
             t={t}
           />
         ) : null}
+        {report ? <ReportSummaryCard model={report} compact className={cardCls} /> : null}
 
         {/* per-shop board: a card for each shop with something to handle, the rest on one line */}
         {model.shops.length > 0 ? (
