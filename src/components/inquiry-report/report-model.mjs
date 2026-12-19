@@ -115,6 +115,16 @@ export const UI = {
     noReport: (day) => `${day} の日報はまだありません。毎朝 7 時に前日分が作成されます。`,
     loading: "読み込み中…",
     loadError: "日報を読み込めませんでした。しばらくしてから再度お試しください。",
+    original: (n) => `原文を見る（${n}件）`,
+    customer: "お客様",
+    shopSide: "店舗",
+    onDay: "当日",
+    attachments: (n) => `添付 ${n}`,
+    earlier: (n) => `それ以前のやり取り ${n} 件を表示`,
+    fullText: "全文を表示",
+    masked: "お名前・連絡先・住所は伏せて表示しています",
+    span: (asked, replied) => `受付 ${asked} → ${replied ? `返信 ${replied}` : "未返信"}`,
+    typoWhere: (n) => `該当する会話 ${n} 件`,
   },
   zh: {
     title: "客户咨询日报",
@@ -161,7 +171,7 @@ export const UI = {
     noneFound: "无",
     sure: "确定",
     maybe: "待核实",
-    quote: "原文",
+    quote: "相关语句",
     waited: (h) => (h < 1 ? "不到 1 小时" : `已等待 ${h} 小时`),
     angry: "客户较为不满",
     item: "商品",
@@ -186,6 +196,16 @@ export const UI = {
     noReport: (day) => `${day} 暂无日报。每天早上 7 点生成前一天的日报。`,
     loading: "加载中…",
     loadError: "日报读取失败，请稍后再试。",
+    original: (n) => `查看原文（${n} 条）`,
+    customer: "客户",
+    shopSide: "店铺",
+    onDay: "当日",
+    attachments: (n) => `附件 ${n}`,
+    earlier: (n) => `显示更早的 ${n} 条`,
+    fullText: "展开全文",
+    masked: "客户姓名、联系方式和地址已隐去",
+    span: (asked, replied) => `咨询 ${asked} → ${replied ? `回复 ${replied}` : "尚未回复"}`,
+    typoWhere: (n) => `涉及会话 ${n} 条`,
   },
 };
 
@@ -269,6 +289,48 @@ function shopLabel(row, L) {
   return row?.platform === "mercari" ? `${shop}・${UI[L].mercari}` : shop;
 }
 
+// One conversation as it was written: the messages, masked as the AI read them.
+function threadIndex(threads) {
+  const entries = threads?.ok === true && threads.threads && typeof threads.threads === "object" ? threads.threads : {};
+  return new Map(Object.entries(entries));
+}
+
+function talkOf(entry) {
+  if (!entry || typeof entry !== "object") return null;
+  const messages = arr(entry.messages)
+    .filter((message) => message && typeof message.text === "string")
+    .map((message) => ({
+      from: message.from === "shop" ? "shop" : "customer",
+      at: String(message.at ?? ""),
+      onDay: message.onDay === true,
+      attachments: num(message.attachments) ?? 0,
+      // 楽天 templates carry runs of empty lines: one empty line is enough to read
+      text: message.text
+        .replace(/\r\n?/g, "\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim(),
+    }));
+  return messages.length ? { messages } : null;
+}
+
+// A reply's text cut around the excerpt a suggestion quotes, so the page can mark it. The AI
+// read the same masked text, so the excerpt is found as it is (or after the same NFKC folding).
+export function splitQuote(value, quote) {
+  const source = String(value ?? "");
+  // an excerpt cut short ends in "…", which NFKC would turn into "..."
+  const needle = String(quote ?? "")
+    .trim()
+    .replace(/(…|\.\.\.)$/, "")
+    .normalize("NFKC");
+  const at = needle.length >= 2 ? source.indexOf(needle) : -1;
+  if (at < 0) return [{ text: source, mark: false }];
+  return [
+    { text: source.slice(0, at), mark: false },
+    { text: needle, mark: true },
+    { text: source.slice(at + needle.length), mark: false },
+  ].filter((part) => part.text);
+}
+
 function refOf(row, L) {
   const products = arr(row?.products)
     .map((product) => {
@@ -280,6 +342,7 @@ function refOf(row, L) {
   return {
     id: String(row?.id ?? ""),
     platform: row?.platform === "mercari" ? "mercari" : "rakuten",
+    shopName: String(row?.shop ?? ""),
     shop: shopLabel(row, L),
     product: products[0] ?? null,
     order: row?.orderNumber ? String(row.orderNumber) : null,
@@ -307,16 +370,22 @@ function countsBy(rows, key) {
   return [...counts.entries()].sort((a, b) => b[1] - a[1]);
 }
 
-export function buildReportModel(report, lang = "ja", open = null) {
+export function buildReportModel(report, lang = "ja", open = null, threads = null) {
   if (!report || report.ok !== true || !isDay(report.day)) return null;
   const L = lang === "zh" ? "zh" : "ja";
   const ui = UI[L];
   const live = openIndex(open);
+  // the conversations are only those of this report's day
+  const talks = threadIndex(threads?.day === report.day ? threads : null);
+  const refOfRow = (row) => {
+    const ref = refOf(row, L);
+    return { ...ref, talk: talkOf(talks.get(ref.id)) };
+  };
 
   const now = arr(report.now?.threads).map((row) => {
     const reasons = arr(row?.reasons).filter((reason) => REASON[reason]);
     const unanswered = reasons.includes("unanswered");
-    const item = refOf(row, L);
+    const item = refOfRow(row);
     return {
       ...item,
       reasons: reasons.map((reason) => ({ key: reason, label: REASON[reason][L] })),
@@ -328,8 +397,8 @@ export function buildReportModel(report, lang = "ja", open = null) {
       ),
     };
   });
-  const promise = (row) => ({ ...refOf(row, L), due: mmdd(row?.due), text: text(row, L) });
-  const finding = (row) => ({ ...refOf(row, L), text: text(row, L) });
+  const promise = (row) => ({ ...refOfRow(row), due: mmdd(row?.due), text: text(row, L) });
+  const finding = (row) => ({ ...refOfRow(row), text: text(row, L) });
   const promisesDue = arr(report.now?.promisesDue).map(promise);
   const later = arr(report.promisesLater).map(promise);
 
@@ -349,25 +418,34 @@ export function buildReportModel(report, lang = "ja", open = null) {
     count,
   }));
   const slow = arr(report.cs?.slowReplies).map((row) => ({
-    ...refOf(row, L),
+    ...refOfRow(row),
     hours: num(row?.hours),
     askedAt: String(row?.askedAt ?? ""),
     repliedAt: String(row?.repliedAt ?? ""),
   }));
   const longest = slow.reduce((max, row) => Math.max(max, row.hours ?? 0), 0);
+  // a template typo is found in several conversations: each one, with its shop where it is known
+  const known = new Map();
+  for (const row of [...arr(report.now?.threads), ...arr(report.cs?.replyIssues), ...arr(report.cs?.slowReplies)]) {
+    if (row?.id && !known.has(String(row.id))) known.set(String(row.id), row);
+  }
   const typos = arr(report.cs?.typos).map((row) => ({
     wrong: String(row?.wrong ?? ""),
     right: String(row?.right ?? ""),
     count: num(row?.count) ?? 0,
+    threads: [...new Set(arr(row?.threads).map(String))].map((id) => {
+      const entry = talks.get(id);
+      return refOfRow(known.get(id) ?? { id, platform: entry?.platform, shop: entry?.shop });
+    }),
   }));
   const targets = [
     ...arr(report.cs?.nameMismatch).map((row) => ({
-      ...refOf(row, L),
+      ...refOfRow(row),
       label: TARGET.name[L],
       at: String(row?.at ?? ""),
     })),
     ...arr(report.cs?.wrongShop).map((row) => ({
-      ...refOf(row, L),
+      ...refOfRow(row),
       label: TARGET.shop[L],
       at: String(row?.at ?? ""),
       names: Array.isArray(row?.names) ? row.names.join("・") : String(row?.names ?? ""),
@@ -433,7 +511,10 @@ export function buildReportModel(report, lang = "ja", open = null) {
     },
   ];
 
-  const shops = countsBy(now, "shop").map(([shop, count]) => ({ shop, count }));
+  const shops = countsBy(now, "shop").map(([shop, count]) => {
+    const first = now.find((item) => item.shop === shop);
+    return { shop, count, platform: first.platform, shopName: first.shopName };
+  });
   const threadCount = num(report.threadCount) ?? 0;
   const readByAi = num(report.readByAi) ?? threadCount;
 

@@ -68,10 +68,47 @@ function report(overrides = {}) {
   };
 }
 
-function serve({ data = report(), error = undefined, open = undefined } = {}) {
+// The masked conversations, as EC Manager keeps them beside the report (invented text).
+function conversations(day = "2026-12-17") {
+  return {
+    ok: true,
+    day,
+    threads: {
+      [thread(1).id]: {
+        platform: "rakuten",
+        shop: "本店",
+        messages: [
+          { from: "shop", at: "12/16 10:00", onDay: false, attachments: 0, text: "以前のご案内" },
+          { from: "customer", at: "12/16 12:00", onDay: false, attachments: 0, text: "お返事ありがとうございます" },
+          { from: "shop", at: "12/16 15:00", onDay: false, attachments: 0, text: "発送準備中です" },
+          { from: "customer", at: "12/17 09:00", onDay: true, attachments: 0, text: "〇〇です。まだ届きません" },
+          { from: "customer", at: "12/17 21:00", onDay: true, attachments: 2, text: "写真を送ります" },
+        ],
+      },
+      [thread(50).id]: {
+        platform: "rakuten",
+        shop: "2号店",
+        messages: [
+          { from: "customer", at: "12/17 08:00", onDay: true, attachments: 0, text: "サイズは合いますか" },
+          {
+            from: "shop",
+            at: "12/17 10:00",
+            onDay: true,
+            attachments: 0,
+            text: "お問い合わせありがとうございます。引用文。よろしくお願いします",
+          },
+        ],
+      },
+    },
+  };
+}
+
+function serve({ data = report(), error = undefined, open = undefined, threads = undefined, logos = undefined } = {}) {
   useSWR.mockImplementation((url) => {
     if (!url) return { data: undefined, error: undefined };
     if (url.includes("endpoint=inquiries")) return { data: open, error: undefined };
+    if (url.includes("endpoint=auditThreads")) return { data: threads, error: undefined };
+    if (url.includes("endpoint=logos")) return { data: logos, error: undefined };
     return { data, error };
   });
 }
@@ -162,6 +199,59 @@ describe("components/inquiry-report/report", () => {
     expect(screen.getByText("該当箇所「引用文」")).toBeInTheDocument();
     expect(screen.getByText("まとめ買いのご相談")).toBeInTheDocument();
     expect(screen.getByText("30 時間")).toBeInTheDocument();
+  });
+
+  it("reads the conversations of the report's own day and opens each one under its finding", () => {
+    serve({ threads: conversations() });
+    render(<InquiryReport widget={widget} />);
+
+    const threadsCall = useSWR.mock.calls.map((call) => call[0]).find((url) => url?.includes("endpoint=auditThreads"));
+    expect(decodeURIComponent(threadsCall)).toContain('segments={"day":"2026-12-17"}');
+
+    const card = screen.getByText("対応その1").closest("article");
+
+    // the original opens on request: the latest four messages, then the earlier one
+    expect(within(card).queryByText("写真を送ります")).not.toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "原文を見る（5件）" }));
+    expect(within(card).getByText("写真を送ります")).toBeInTheDocument();
+    expect(within(card).getByText("添付 2")).toBeInTheDocument();
+    expect(within(card).getByText("お名前・連絡先・住所は伏せて表示しています")).toBeInTheDocument();
+    expect(within(card).queryByText("以前のご案内")).not.toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "それ以前のやり取り 1 件を表示" }));
+    expect(within(card).getByText("以前のご案内")).toBeInTheDocument();
+
+    // a suggestion's excerpt is marked in the reply it quotes, instead of standing apart
+    const issue = screen.getByText("補足の提案").closest("article");
+    expect(within(issue).queryByText("該当箇所「引用文」")).not.toBeInTheDocument();
+    fireEvent.click(within(issue).getByRole("button", { name: "原文を見る（2件）" }));
+    expect(issue.querySelector("mark")).toHaveTextContent("引用文");
+  });
+
+  it("leaves the conversations of another day aside", () => {
+    serve({ threads: conversations("2026-12-16") });
+    render(<InquiryReport widget={widget} />);
+
+    expect(screen.queryByRole("button", { name: /原文を見る/ })).not.toBeInTheDocument();
+    // without the original, the quoted excerpt stands under its note
+    expect(screen.getByText("該当箇所「引用文」")).toBeInTheDocument();
+  });
+
+  it("shows each shop's logo beside its name, and Mercari's mark on a Mercari shop", () => {
+    const mercari = thread(3, { platform: "mercari", shop: "本店", products: [] });
+    const data = report();
+    data.now.threads[2] = mercari;
+    serve({ data, logos: { shops: [{ shopName: "本店", logoUrl: "https://example.test/hon.png" }] } });
+    const { container } = render(<InquiryReport widget={widget} />);
+
+    const card = screen.getByText("対応その1").closest("article");
+    expect(card.querySelector('img[src="https://example.test/hon.png"]')).not.toBeNull();
+    const filter = screen.getByRole("button", { name: "本店 5" });
+    expect(filter.querySelector('img[src="https://example.test/hon.png"]')).not.toBeNull();
+    // a shop without a logo gets its first letter instead
+    expect(within(screen.getByRole("button", { name: "2号店 6" })).getByText("2")).toBeInTheDocument();
+    const onMercari = screen.getByText("対応その3").closest("article");
+    expect(onMercari.querySelector("img").getAttribute("src")).not.toBe("https://example.test/hon.png");
+    expect(container.querySelectorAll('img[src="https://example.test/hon.png"]').length).toBeGreaterThan(1);
   });
 
   it("says when a day has no report yet and steps between days", () => {

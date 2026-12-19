@@ -27,6 +27,12 @@ const widget = {
       segments: ["day"],
       segmentPatterns: { day: /^\d{4}-\d{2}-\d{2}$/ },
     },
+    // the conversations a day's report was written from (masked), read beside it
+    auditThreads: {
+      endpoint: "api/inquiries/audit/{day}/threads",
+      segments: ["day"],
+      segmentPatterns: { day: /^\d{4}-\d{2}-\d{2}$/ },
+    },
   },
 };
 

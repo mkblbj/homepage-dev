@@ -27,10 +27,11 @@
  */
 import Container from "components/services/widget/container";
 import { useTranslation } from "next-i18next/pages";
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useMemo, useState } from "react";
 
 import { DASH, buildAttentionModel, isNil } from "./attention-model.mjs";
 import { BUCKETS, buildInquiriesModel } from "./inquiries-model.mjs";
+import ShopLogo from "./shop-logo";
 
 import { buildReportModel, normalizeLang } from "components/inquiry-report/report-model.mjs";
 import ReportSummaryCard from "components/inquiry-report/summary-card";
@@ -95,44 +96,6 @@ function fmt(t, value) {
 /** null/undefined → "—"; numbers → grouped digits. */
 function fmtNullable(t, value) {
   return isNil(value) ? DASH : fmt(t, value);
-}
-
-// Per-shop logo with a first-char fallback when the URL is empty or fails to load.
-// Rakuten logos vary (some white-bg) → bg-white + object-contain keeps them clean.
-function ShopLogo({ name, url, size = 16 }) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [url]);
-
-  if (url && !failed) {
-    return (
-      <img
-        src={url}
-        alt=""
-        loading="lazy"
-        onError={() => setFailed(true)}
-        className="shrink-0 rounded-[5px] bg-white object-contain"
-        style={{ width: size, height: size }}
-      />
-    );
-  }
-
-  return (
-    <span
-      aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center rounded-[5px] font-bold"
-      style={{
-        width: size,
-        height: size,
-        fontSize: size * 0.58,
-        color: ACCENT,
-        backgroundColor: "rgba(198,54,43,.14)",
-      }}
-    >
-      {String(name || "?")
-        .trim()
-        .charAt(0) || "?"}
-    </span>
-  );
 }
 
 function ClipboardIcon() {
