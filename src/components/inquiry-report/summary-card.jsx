@@ -67,7 +67,10 @@ export function Chevron() {
   );
 }
 
-export default function ReportSummaryCard({ model }) {
+// `compact` (the main view, under the line about unanswered inquiries) keeps the headline and
+// the five figures and leaves the points and the section links to the list's tab and the page;
+// `className` then gives it the surface of the cards around it.
+export default function ReportSummaryCard({ model, compact = false, className = "" }) {
   const ui = UI[model.lang];
   const sections = [
     { id: "s1", label: ui.s1, count: model.sections.s1, tone: "amber" },
@@ -78,8 +81,12 @@ export default function ReportSummaryCard({ model }) {
   return (
     <section
       data-testid="inquiry-report-card"
+      data-compact={compact || undefined}
       aria-label={ui.title}
-      className="mb-4 flex min-w-0 flex-col gap-3 rounded-xl border border-theme-300/50 bg-theme-50/70 p-3.5 dark:border-white/[0.08] dark:bg-black/20"
+      className={`flex min-w-0 flex-col gap-3 p-3.5 ${
+        className ||
+        "mb-4 rounded-xl border border-theme-300/50 bg-theme-50/70 dark:border-white/[0.08] dark:bg-black/20"
+      }`}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <ReportIcon />
@@ -126,34 +133,36 @@ export default function ReportSummaryCard({ model }) {
         ))}
       </div>
 
-      <div className="flex flex-wrap items-start gap-x-7 gap-y-3">
-        {model.points.length > 0 ? (
-          <ol className="flex min-w-0 flex-[999_1_420px] flex-col gap-1.5">
-            {model.points.map((point, index) => (
-              // eslint-disable-next-line react/no-array-index-key
-              <li key={index} className={`flex gap-2 text-[11px] leading-relaxed ${INK_2}`}>
-                <span className="mt-px inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-violet-500/15 text-[10px] font-bold text-violet-800 dark:text-violet-100">
-                  {index + 1}
-                </span>
-                <span>{point}</span>
-              </li>
+      {compact ? null : (
+        <div className="flex flex-wrap items-start gap-x-7 gap-y-3">
+          {model.points.length > 0 ? (
+            <ol className="flex min-w-0 flex-[999_1_420px] flex-col gap-1.5">
+              {model.points.map((point, index) => (
+                // eslint-disable-next-line react/no-array-index-key
+                <li key={index} className={`flex gap-2 text-[11px] leading-relaxed ${INK_2}`}>
+                  <span className="mt-px inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-violet-500/15 text-[10px] font-bold text-violet-800 dark:text-violet-100">
+                    {index + 1}
+                  </span>
+                  <span>{point}</span>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          <nav aria-label={ui.title} className="flex min-w-0 flex-[1_1_220px] flex-col gap-1.5">
+            {sections.map((section) => (
+              <a
+                key={section.id}
+                href={reportHref(model.day, section.id)}
+                className={`flex min-h-[38px] items-center gap-2 rounded-[10px] border px-3 text-[11px] font-bold transition-colors ${TONE[section.tone].button}`}
+              >
+                <span className="truncate">{section.label}</span>
+                <span className={`ml-auto text-[12px] tabular-nums ${TONE[section.tone].value}`}>{section.count}</span>
+                <Chevron />
+              </a>
             ))}
-          </ol>
-        ) : null}
-        <nav aria-label={ui.title} className="flex min-w-0 flex-[1_1_220px] flex-col gap-1.5">
-          {sections.map((section) => (
-            <a
-              key={section.id}
-              href={reportHref(model.day, section.id)}
-              className={`flex min-h-[38px] items-center gap-2 rounded-[10px] border px-3 text-[11px] font-bold transition-colors ${TONE[section.tone].button}`}
-            >
-              <span className="truncate">{section.label}</span>
-              <span className={`ml-auto text-[12px] tabular-nums ${TONE[section.tone].value}`}>{section.count}</span>
-              <Chevron />
-            </a>
-          ))}
-        </nav>
-      </div>
+          </nav>
+        </div>
+      )}
     </section>
   );
 }
