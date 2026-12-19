@@ -732,65 +732,71 @@ function updatedText(model, t) {
 // The main view's one line about inquiries: how many wait, how long, and in which lane. The
 // list itself lives on a tab of its own (a widget with view: inquiries); when the board says
 // which tab that is, the line opens it.
-function InquirySummary({ model, cardCls, onOpenList, t }) {
+// The line about unanswered inquiries, and under it, when there is one, the latest daily
+// report's headline and figures: one card, one way into the inquiry tab.
+function InquirySummary({ model, report = null, cardCls, onOpenList, t }) {
   const allRead = model.sourceProblems.length === 0;
 
   return (
-    <section
-      data-testid="inquiry-summary"
-      className={`flex flex-wrap items-center gap-x-5 gap-y-1.5 px-3 py-2 ${cardCls}`}
-    >
-      <span className="flex items-baseline gap-2">
-        <span className="text-[12px] font-bold text-theme-800 dark:text-theme-100">
-          {t(`${NS}.openInquiries.title`)}
-        </span>
-        <span className="flex items-baseline gap-0.5">
-          <span
-            data-testid="inquiries-waiting"
-            className={`text-[16px] font-extrabold leading-none tabular-nums ${INK}`}
-          >
-            {fmtNullable(t, model.waitingCount)}
+    <section data-testid="inquiry-summary" className={`flex min-w-0 flex-col ${cardCls}`}>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-3 py-2">
+        <span className="flex items-baseline gap-2">
+          <span className="text-[12px] font-bold text-theme-800 dark:text-theme-100">
+            {t(`${NS}.openInquiries.title`)}
           </span>
-          <span className={`text-[10px] font-bold ${INK_3}`}>{t(`${NS}.unit`)}</span>
-        </span>
-      </span>
-      <WaitBuckets model={model} t={t} />
-      {model.waiting.length > 0 ? (
-        <span data-testid="inquiry-lane-counts" className="flex flex-wrap items-center gap-1.5">
-          {model.lanes.map((lane) => (
+          <span className="flex items-baseline gap-0.5">
             <span
-              key={lane.topic}
-              data-topic={lane.topic}
-              className={`inline-flex items-baseline gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${TOPIC_TONE[lane.topic].pill}`}
+              data-testid="inquiries-waiting"
+              className={`text-[16px] font-extrabold leading-none tabular-nums ${INK}`}
             >
-              {t(`${NS}.openInquiries.topic.${lane.topic}`)}
-              <span className={`text-[11px] font-extrabold tabular-nums ${INK}`}>{fmt(t, lane.count)}</span>
+              {fmtNullable(t, model.waitingCount)}
             </span>
-          ))}
+            <span className={`text-[10px] font-bold ${INK_3}`}>{t(`${NS}.unit`)}</span>
+          </span>
         </span>
-      ) : null}
-      {/* all clear only when every shop was read: a shop that failed may still hold some */}
-      {model.waiting.length === 0 && model.waitingCount === 0 && allRead ? (
-        <span className="text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">
-          {t(`${NS}.openInquiries.none`)}
-        </span>
-      ) : null}
-      <SourceProblems model={model} t={t} />
-      <span className="ml-auto flex items-center gap-3">
-        <span title={model.generatedAtJST || undefined} className={`text-[10px] font-medium tabular-nums ${INK_3}`}>
-          {updatedText(model, t)}
-        </span>
-        {onOpenList ? (
-          <button
-            type="button"
-            onClick={onOpenList}
-            className="inline-flex items-center gap-1 rounded-full border border-theme-300/50 px-2.5 py-1 text-[10.5px] font-bold text-theme-600 transition-colors hover:border-theme-400 hover:bg-theme-200/40 dark:border-theme-600/50 dark:text-theme-300 dark:hover:bg-white/10"
-          >
-            {t(`${NS}.openInquiries.openList`)}
-            <StrokeIcon size={11} strokeWidth={2.4} d="m9 6 6 6-6 6" />
-          </button>
+        <WaitBuckets model={model} t={t} />
+        {model.waiting.length > 0 ? (
+          <span data-testid="inquiry-lane-counts" className="flex flex-wrap items-center gap-1.5">
+            {model.lanes.map((lane) => (
+              <span
+                key={lane.topic}
+                data-topic={lane.topic}
+                className={`inline-flex items-baseline gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${TOPIC_TONE[lane.topic].pill}`}
+              >
+                {t(`${NS}.openInquiries.topic.${lane.topic}`)}
+                <span className={`text-[11px] font-extrabold tabular-nums ${INK}`}>{fmt(t, lane.count)}</span>
+              </span>
+            ))}
+          </span>
         ) : null}
-      </span>
+        {/* all clear only when every shop was read: a shop that failed may still hold some */}
+        {model.waiting.length === 0 && model.waitingCount === 0 && allRead ? (
+          <span className="text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">
+            {t(`${NS}.openInquiries.none`)}
+          </span>
+        ) : null}
+        <SourceProblems model={model} t={t} />
+        <span className="ml-auto flex items-center gap-3">
+          <span title={model.generatedAtJST || undefined} className={`text-[10px] font-medium tabular-nums ${INK_3}`}>
+            {updatedText(model, t)}
+          </span>
+          {onOpenList ? (
+            <button
+              type="button"
+              onClick={onOpenList}
+              className="inline-flex items-center gap-1 rounded-full border border-theme-300/50 px-2.5 py-1 text-[10.5px] font-bold text-theme-600 transition-colors hover:border-theme-400 hover:bg-theme-200/40 dark:border-theme-600/50 dark:text-theme-300 dark:hover:bg-white/10"
+            >
+              {t(`${NS}.openInquiries.openList`)}
+              <StrokeIcon size={11} strokeWidth={2.4} d="m9 6 6 6-6 6" />
+            </button>
+          ) : null}
+        </span>
+      </div>
+      {report ? (
+        <div className="border-t border-theme-300/40 px-3 pb-3 pt-2.5 dark:border-white/10">
+          <ReportSummaryCard model={report} embedded />
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -1121,12 +1127,14 @@ export default function Component({ service }) {
         {inquiries ? (
           <InquirySummary
             model={inquiries}
+            report={report}
             cardCls={cardCls}
             onOpenList={inquiriesTab && setActiveTab ? openInquiriesTab : null}
             t={t}
           />
         ) : null}
-        {report ? (
+        {/* without the list (an older backend), the report stands on its own */}
+        {!inquiries && report ? (
           <ReportSummaryCard
             model={report}
             compact

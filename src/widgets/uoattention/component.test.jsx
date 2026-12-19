@@ -1204,80 +1204,68 @@ describe("widgets/uoattention/component", () => {
       expect(useWidgetAPI).toHaveBeenCalledWith(service.widget, "audit", { refreshInterval: 600000 });
     });
 
-    it("sets the headline and the five figures under the line about inquiries on the main view", () => {
+    function mainView({ inquiries = { data: openInquiries(), error: undefined }, tab = null } = {}) {
       const snap = snapshot();
       useWidgetAPI.mockImplementation((_widget, endpoint) => {
-        if (endpoint === "inquiries") return { data: openInquiries(), error: undefined, mutate: vi.fn() };
-        if (endpoint === "audit") return { data: dailyReport(), error: undefined, mutate: vi.fn() };
-        if (endpoint === "logos") return { data: undefined, error: undefined, mutate: vi.fn() };
-
-        return { data: snap, error: undefined, mutate: vi.fn() };
-      });
-      render();
-
-      const card = screen.getByTestId("inquiry-report-card");
-      expect(card).toHaveAttribute("data-compact", "true");
-      // right after the line about unanswered inquiries
-      expect(screen.getByTestId("inquiry-summary").nextElementSibling).toBe(card);
-      expect(within(card).getByText("見出しの一文")).toBeInTheDocument();
-      expect(within(card).getAllByTestId("report-kpi")).toHaveLength(5);
-      expect(within(card).getByRole("link", { name: /日報を開く/ })).toHaveAttribute(
-        "href",
-        "/inquiry-report?day=2026-12-17",
-      );
-      // the points and the way into each part stay on the list's tab and the page
-      expect(within(card).queryByText("要点その一")).not.toBeInTheDocument();
-      expect(within(card).queryByRole("link", { name: /本日のフォロー事項/ })).not.toBeInTheDocument();
-    });
-
-    it("goes to the inquiry tab from the main view when the board names it, not to the report", () => {
-      const snap = snapshot();
-      useWidgetAPI.mockImplementation((_widget, endpoint) => {
-        if (endpoint === "inquiries") return { data: openInquiries(), error: undefined, mutate: vi.fn() };
+        if (endpoint === "inquiries") return { ...inquiries, mutate: vi.fn() };
         if (endpoint === "audit") return { data: dailyReport(), error: undefined, mutate: vi.fn() };
         if (endpoint === "logos") return { data: undefined, error: undefined, mutate: vi.fn() };
 
         return { data: snap, error: undefined, mutate: vi.fn() };
       });
       const setActiveTab = vi.fn();
-      const withTab = { widget: { ...service.widget, inquiriesTab: "問い合わせ" } };
+      const svc = tab ? { widget: { ...service.widget, inquiriesTab: tab } } : service;
       renderWithProviders(
         <TabContext.Provider value={{ activeTab: "", setActiveTab }}>
-          <Component service={withTab} />
+          <Component service={svc} />
         </TabContext.Provider>,
         { settings: { hideErrors: false } },
       );
+      return setActiveTab;
+    }
 
-      const card = screen.getByTestId("inquiry-report-card");
-      expect(within(card).queryByRole("link", { name: /日報を開く/ })).not.toBeInTheDocument();
-      fireEvent.click(within(card).getByRole("button", { name: /問い合わせを開く/ }));
+    it("puts the headline and the five figures inside the card about unanswered inquiries", () => {
+      mainView();
+
+      const summary = screen.getByTestId("inquiry-summary");
+      const card = within(summary).getByTestId("inquiry-report-card");
+      expect(card).toHaveAttribute("data-embedded", "true");
+      expect(within(card).getByText("見出しの一文")).toBeInTheDocument();
+      expect(within(card).getAllByTestId("report-kpi")).toHaveLength(5);
+      expect(within(card).getByText("12/17（木）")).toBeInTheDocument();
+      // the card above already names unread shops and has the way in
+      expect(within(card).queryByText(/取得できなかった店舗/)).not.toBeInTheDocument();
+      expect(within(card).queryByRole("link")).not.toBeInTheDocument();
+      expect(within(card).queryByRole("button")).not.toBeInTheDocument();
+      // the points and the way into each part stay on the list's tab and the page
+      expect(within(card).queryByText("要点その一")).not.toBeInTheDocument();
+      expect(screen.getAllByTestId("inquiry-report-card")).toHaveLength(1);
+    });
+
+    it("has one way in: the list's button opens the inquiry tab the board names", () => {
+      const setActiveTab = mainView({ tab: "問い合わせ" });
+
+      const summary = screen.getByTestId("inquiry-summary");
+      expect(within(summary).getAllByRole("button")).toHaveLength(1);
+      expect(within(summary).queryByRole("link", { name: /日報を開く/ })).not.toBeInTheDocument();
+      fireEvent.click(within(summary).getByRole("button", { name: "uoattention.openInquiries.openList" }));
       const slug = encodeURIComponent("問い合わせ");
       expect(setActiveTab).toHaveBeenCalledWith(slug);
       expect(window.location.hash).toBe(`#${slug}`);
       window.location.hash = "";
     });
 
-    it("shows the headline, the five figures, the points and the way into each part", () => {
-      withReport(dailyReport());
-      renderList();
+    it("lets the report stand on its own when the list cannot be read", () => {
+      mainView({ inquiries: { data: undefined, error: new Error("no list") } });
 
+      expect(screen.queryByTestId("inquiry-summary")).not.toBeInTheDocument();
       const card = screen.getByTestId("inquiry-report-card");
-      expect(within(card).getByText("見出しの一文")).toBeInTheDocument();
-      expect(within(card).getByText("要点その一")).toBeInTheDocument();
+      expect(card).not.toHaveAttribute("data-embedded");
       expect(within(card).getAllByTestId("report-kpi")).toHaveLength(5);
-      expect(within(card).getByText("12/17（木）")).toBeInTheDocument();
-      expect(within(card).getByText("取得できなかった店舗：0406")).toBeInTheDocument();
       expect(within(card).getByRole("link", { name: /日報を開く/ })).toHaveAttribute(
         "href",
         "/inquiry-report?day=2026-12-17",
       );
-      expect(within(card).getByRole("link", { name: /1\. 本日のフォロー事項/ })).toHaveAttribute(
-        "href",
-        "/inquiry-report?day=2026-12-17#s1",
-      );
-      expect(within(card).getByRole("link", { name: /3\. 経営上の留意事項/ })).toHaveTextContent("2 項目");
-      // the list is still there underneath
-      expect(screen.getAllByTestId("inquiry-lane").length).toBeGreaterThan(0);
     });
 
     it("leaves the report out while there is none, and keeps the list", () => {
