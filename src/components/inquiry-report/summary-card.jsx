@@ -73,8 +73,11 @@ export function Chevron() {
 // the five figures and leaves the points and the section links to the list's tab and the page;
 // `className` then gives it the surface of the cards around it, and `onOpen` (where the board
 // names the inquiry tab) makes its button go to that tab instead of the reading page.
-export default function ReportSummaryCard({ model, compact = false, className = "", onOpen = null }) {
+// `embedded` is the compact card inside another one (the line about unanswered inquiries): no
+// surface of its own, and no button or unread shops, which that card already shows.
+export default function ReportSummaryCard({ model, compact = false, embedded = false, className = "", onOpen = null }) {
   const ui = UI[model.lang];
+  const short = compact || embedded;
   const sections = [
     { id: "s1", label: ui.s1, count: model.sections.s1, tone: "amber" },
     { id: "s2", label: ui.s2, count: model.sections.s2, tone: "sky" },
@@ -84,11 +87,16 @@ export default function ReportSummaryCard({ model, compact = false, className = 
   return (
     <section
       data-testid="inquiry-report-card"
-      data-compact={compact || undefined}
+      data-compact={short || undefined}
+      data-embedded={embedded || undefined}
       aria-label={ui.title}
-      className={`flex min-w-0 flex-col gap-3 p-3.5 ${
-        className ||
-        "mb-4 rounded-xl border border-theme-300/50 bg-theme-50/70 dark:border-white/[0.08] dark:bg-black/20"
+      className={`flex min-w-0 flex-col ${
+        embedded
+          ? "gap-2.5"
+          : `gap-3 p-3.5 ${
+              className ||
+              "mb-4 rounded-xl border border-theme-300/50 bg-theme-50/70 dark:border-white/[0.08] dark:bg-black/20"
+            }`
       }`}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -101,12 +109,12 @@ export default function ReportSummaryCard({ model, compact = false, className = 
           {ui.threads(model.threadCount)}
           {model.generated ? `・${ui.created(model.generated)}` : ""}
         </span>
-        {model.unread.length > 0 ? (
+        {!embedded && model.unread.length > 0 ? (
           <span className="text-[10.5px] font-semibold text-amber-700 dark:text-amber-300">
             {ui.unread}：{model.unread.join("、")}
           </span>
         ) : null}
-        {onOpen ? (
+        {embedded ? null : onOpen ? (
           <button type="button" onClick={onOpen} className={OPEN}>
             {ui.openTab}
             <Chevron />
@@ -140,7 +148,7 @@ export default function ReportSummaryCard({ model, compact = false, className = 
         ))}
       </div>
 
-      {compact ? null : (
+      {short ? null : (
         <div className="flex flex-wrap items-start gap-x-7 gap-y-3">
           {model.points.length > 0 ? (
             <ol className="flex min-w-0 flex-[999_1_420px] flex-col gap-1.5">
