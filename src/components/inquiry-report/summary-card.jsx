@@ -32,6 +32,56 @@ const OPEN =
 const INK_2 = "text-theme-700 dark:text-theme-200";
 const INK_3 = "text-theme-600 dark:text-theme-300";
 
+const SIGNAL_TONE = {
+  complaint_risk: "border-rose-500/40 bg-rose-500/10 text-rose-800 dark:border-rose-300/35 dark:text-rose-100",
+  sales_opportunity:
+    "border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:border-emerald-300/35 dark:text-emerald-100",
+};
+const SIGNAL_PLAIN =
+  "border-violet-500/30 bg-violet-500/[0.07] text-violet-900 dark:border-violet-300/25 dark:text-violet-100";
+
+// 経営上の留意事項 in three lines: the one sentence the AI wrote for the owner, the count of each
+// kind of business signal, and the products named in more than one conversation.
+function BusinessNotes({ model, ui }) {
+  return (
+    <div
+      data-testid="report-business"
+      className="flex flex-col gap-2 rounded-xl border border-violet-500/25 bg-violet-500/[0.05] px-3 py-2.5 dark:border-violet-300/20"
+    >
+      <span className={`flex items-center gap-1.5 text-[10.5px] font-bold ${INK_2}`}>
+        <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${TONE.violet.dot}`} />
+        {ui.s3short}
+      </span>
+      {model.business ? <p className={`text-[12px] font-semibold leading-snug ${INK}`}>{model.business}</p> : null}
+      {model.signals.length ? (
+        <div className="flex flex-wrap gap-1.5">
+          {model.signals.map((signal) => (
+            <span
+              key={signal.kind}
+              data-signal={signal.kind}
+              className={`inline-flex items-baseline gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${SIGNAL_TONE[signal.kind] || SIGNAL_PLAIN}`}
+            >
+              {signal.label}
+              <span className={`text-[11px] font-extrabold tabular-nums ${INK}`}>{signal.count}</span>
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {model.products.length ? (
+        <p className={`text-[10.5px] ${INK_3}`}>
+          <span className="font-bold">{ui.products}：</span>
+          {model.products.slice(0, 3).map((row, index) => (
+            <span key={row.product}>
+              {index ? "・" : ""}
+              <span className={`font-semibold ${INK_2}`}>{row.product}</span> {ui.threadsN(row.threads)}
+            </span>
+          ))}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function ReportIcon({ size = 20, className = "text-violet-600 dark:text-violet-300" }) {
   return (
     <svg
@@ -147,6 +197,8 @@ export default function ReportSummaryCard({ model, compact = false, embedded = f
           </div>
         ))}
       </div>
+
+      {embedded && (model.business || model.signals.length) ? <BusinessNotes model={model} ui={ui} /> : null}
 
       {short ? null : (
         <div className="flex flex-wrap items-start gap-x-7 gap-y-3">
