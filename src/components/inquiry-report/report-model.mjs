@@ -68,6 +68,8 @@ export const UI = {
     s1: "1. 本日のフォロー事項",
     s2: "2. 返信の改善提案",
     s3: "3. 経営上の留意事項",
+    s3short: "経営上の留意事項",
+    threadsN: (n) => `${n}件`,
     items: (n) => `${n} 項目`,
     due: "本日期限の約束",
     dueHint: "履行状況をご確認ください",
@@ -150,6 +152,8 @@ export const UI = {
     s1: "一、今日跟进事项",
     s2: "二、回复优化建议",
     s3: "三、经营关注事项",
+    s3short: "经营关注事项",
+    threadsN: (n) => `${n} 条`,
     items: (n) => `${n} 项`,
     due: "今日到期承诺",
     dueHint: "请确认履行情况",
@@ -533,6 +537,7 @@ export function buildReportModel(report, lang = "ja", open = null, threads = nul
         source?.platform === "mercari" ? `${source.shopName}（${ui.mercari}）` : String(source?.shopName ?? ""),
       ),
     headline: text(boss.summary?.headline, L),
+    business: text(boss.summary?.business, L),
     points: arr(boss.summary?.points)
       .map((point) => text(point, L))
       .filter(Boolean),

@@ -149,6 +149,10 @@ describe("inquiry report model", () => {
     assert.equal(model.aiMissing, 1);
     assert.deepEqual(model.unread, ["2号店", "本店（メルカリ）"]);
     assert.equal(model.headline, "見出し");
+    assert.equal(model.business, "", "a report written before the business sentence has none");
+    const withBusiness = report();
+    withBusiness.boss.summary.business = { ja: "欠品が最多です", zh: "缺货最多" };
+    assert.equal(buildReportModel(withBusiness, "zh").business, "缺货最多");
     assert.deepEqual(model.points, ["点1"]);
   });
 

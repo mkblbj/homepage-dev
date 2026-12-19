@@ -1242,6 +1242,46 @@ describe("widgets/uoattention/component", () => {
       expect(screen.getAllByTestId("inquiry-report-card")).toHaveLength(1);
     });
 
+    it("sums up the business notes in three lines: the owner's sentence, the counts, repeated products", () => {
+      const report = dailyReport();
+      report.boss.summary.business = { ja: "欠品が最多のため在庫表示を見直します", zh: "缺货最多" };
+      report.boss.products = [
+        { product: "case-a12", threads: 3, kinds: { stock_delay: 3 }, notes: [] },
+        { product: "case-b34", threads: 2, kinds: { defect: 2 }, notes: [] },
+      ];
+      report.boss.signalCounts = { stock_delay: 5, complaint_risk: 2, sales_opportunity: 1 };
+      useWidgetAPI.mockImplementation((_widget, endpoint) => {
+        if (endpoint === "inquiries") return { data: openInquiries(), error: undefined, mutate: vi.fn() };
+        if (endpoint === "audit") return { data: report, error: undefined, mutate: vi.fn() };
+        if (endpoint === "logos") return { data: undefined, error: undefined, mutate: vi.fn() };
+
+        return { data: snapshot(), error: undefined, mutate: vi.fn() };
+      });
+      render();
+
+      const notes = within(screen.getByTestId("inquiry-summary")).getByTestId("report-business");
+      expect(within(notes).getByText("経営上の留意事項")).toBeInTheDocument();
+      expect(within(notes).getByText("欠品が最多のため在庫表示を見直します")).toBeInTheDocument();
+      // every kind with its count, most first
+      expect(
+        [...notes.querySelectorAll("[data-signal]")].map((chip) => [chip.dataset.signal, chip.lastChild.textContent]),
+      ).toEqual([
+        ["stock_delay", "5"],
+        ["complaint_risk", "2"],
+        ["sales_opportunity", "1"],
+      ]);
+      expect(notes).toHaveTextContent("複数回挙がった商品：case-a12 3件・case-b34 2件");
+    });
+
+    it("leaves the business notes out of the list's tab, where the full card links to them", () => {
+      const report = dailyReport();
+      report.boss.summary.business = { ja: "一文", zh: "一句" };
+      withReport(report);
+      renderList();
+
+      expect(screen.queryByTestId("report-business")).not.toBeInTheDocument();
+    });
+
     it("has one way in: the list's button opens the inquiry tab the board names, at its top", () => {
       // the board scrolls inside #inner_wrapper; the button sits partway down the main view
       const scroller = document.createElement("div");
