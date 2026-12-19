@@ -1242,7 +1242,12 @@ describe("widgets/uoattention/component", () => {
       expect(screen.getAllByTestId("inquiry-report-card")).toHaveLength(1);
     });
 
-    it("has one way in: the list's button opens the inquiry tab the board names", () => {
+    it("has one way in: the list's button opens the inquiry tab the board names, at its top", () => {
+      // the board scrolls inside #inner_wrapper; the button sits partway down the main view
+      const scroller = document.createElement("div");
+      scroller.id = "inner_wrapper";
+      document.body.appendChild(scroller);
+      scroller.scrollTop = 640;
       const setActiveTab = mainView({ tab: "問い合わせ" });
 
       const summary = screen.getByTestId("inquiry-summary");
@@ -1252,7 +1257,9 @@ describe("widgets/uoattention/component", () => {
       const slug = encodeURIComponent("問い合わせ");
       expect(setActiveTab).toHaveBeenCalledWith(slug);
       expect(window.location.hash).toBe(`#${slug}`);
+      expect(scroller.scrollTop).toBe(0);
       window.location.hash = "";
+      scroller.remove();
     });
 
     it("lets the report stand on its own when the list cannot be read", () => {

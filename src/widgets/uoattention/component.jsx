@@ -944,10 +944,13 @@ export default function Component({ service }) {
 
   const inquiriesTab = widget.inquiriesTab ? slugifyAndEncode(widget.inquiriesTab) : "";
   const setActiveTab = tabs?.setActiveTab;
-  // the same two steps a click on the tab itself takes
+  // the same two steps a click on the tab itself takes, then back to the top: the board scrolls
+  // inside #inner_wrapper, which would otherwise keep the depth of this button on the new tab
   const openInquiriesTab = useCallback(() => {
     setActiveTab(inquiriesTab);
     window.location.hash = `#${inquiriesTab}`;
+    const scroller = document.getElementById("inner_wrapper") || document.scrollingElement;
+    if (scroller) scroller.scrollTop = 0;
   }, [setActiveTab, inquiriesTab]);
 
   // A narrower filter shows fewer items, so a previous "show all" would silently swallow itself.
