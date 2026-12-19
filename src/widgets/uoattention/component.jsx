@@ -1126,7 +1126,14 @@ export default function Component({ service }) {
             t={t}
           />
         ) : null}
-        {report ? <ReportSummaryCard model={report} compact className={cardCls} /> : null}
+        {report ? (
+          <ReportSummaryCard
+            model={report}
+            compact
+            className={cardCls}
+            onOpen={inquiriesTab && setActiveTab ? openInquiriesTab : null}
+          />
+        ) : null}
 
         {/* per-shop board: a card for each shop with something to handle, the rest on one line */}
         {model.shops.length > 0 ? (

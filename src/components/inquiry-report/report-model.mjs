@@ -48,6 +48,7 @@ export const UI = {
   ja: {
     title: "お問い合わせ日報",
     open: "日報を開く",
+    openTab: "問い合わせを開く",
     threads: (n) => `${n}件の会話`,
     created: (time) => `${time} 作成`,
     aiMissing: (n) => `${n}件は AI 未確認`,
@@ -129,6 +130,7 @@ export const UI = {
   zh: {
     title: "客户咨询日报",
     open: "打开日报",
+    openTab: "打开咨询页",
     threads: (n) => `${n} 条会话`,
     created: (time) => `${time} 生成`,
     aiMissing: (n) => `${n} 条未经 AI 阅读`,

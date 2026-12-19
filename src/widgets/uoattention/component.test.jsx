@@ -1230,6 +1230,33 @@ describe("widgets/uoattention/component", () => {
       expect(within(card).queryByRole("link", { name: /本日のフォロー事項/ })).not.toBeInTheDocument();
     });
 
+    it("goes to the inquiry tab from the main view when the board names it, not to the report", () => {
+      const snap = snapshot();
+      useWidgetAPI.mockImplementation((_widget, endpoint) => {
+        if (endpoint === "inquiries") return { data: openInquiries(), error: undefined, mutate: vi.fn() };
+        if (endpoint === "audit") return { data: dailyReport(), error: undefined, mutate: vi.fn() };
+        if (endpoint === "logos") return { data: undefined, error: undefined, mutate: vi.fn() };
+
+        return { data: snap, error: undefined, mutate: vi.fn() };
+      });
+      const setActiveTab = vi.fn();
+      const withTab = { widget: { ...service.widget, inquiriesTab: "問い合わせ" } };
+      renderWithProviders(
+        <TabContext.Provider value={{ activeTab: "", setActiveTab }}>
+          <Component service={withTab} />
+        </TabContext.Provider>,
+        { settings: { hideErrors: false } },
+      );
+
+      const card = screen.getByTestId("inquiry-report-card");
+      expect(within(card).queryByRole("link", { name: /日報を開く/ })).not.toBeInTheDocument();
+      fireEvent.click(within(card).getByRole("button", { name: /問い合わせを開く/ }));
+      const slug = encodeURIComponent("問い合わせ");
+      expect(setActiveTab).toHaveBeenCalledWith(slug);
+      expect(window.location.hash).toBe(`#${slug}`);
+      window.location.hash = "";
+    });
+
     it("shows the headline, the five figures, the points and the way into each part", () => {
       withReport(dailyReport());
       renderList();
