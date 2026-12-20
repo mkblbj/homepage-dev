@@ -1231,11 +1231,16 @@ export default function Component({ service }) {
           )}
         </section>
 
-        {/* the latest daily report: under the hero, whose button already opens the inquiry tab;
-            without the list (an older backend) it stands on its own and brings its own button */}
+        {/* the latest daily report: under the hero, with its own button into the inquiry tab,
+            named like the hero's; without the list (an older backend) it stands on its own */}
         {report && inquiries ? (
           <section className={`px-3 pb-3 pt-2.5 ${cardCls}`}>
-            <ReportSummaryCard model={report} embedded />
+            <ReportSummaryCard
+              model={report}
+              embedded
+              onOpen={openList}
+              openLabel={t(`${NS}.openInquiries.openList`)}
+            />
           </section>
         ) : null}
         {report && !inquiries ? (
