@@ -208,8 +208,28 @@ function sourceProblemsOf(sources) {
         shop: source.shopName || "",
         status: SOURCE_STATUSES.has(source.status) ? source.status : "unknown",
         error: source.lastError || null,
+        // a source that failed this time may still have the rows of its last good read on the list
+        listed: !isNil(source.waitingCount),
       };
     });
+}
+
+/**
+ * Every inquiry waiting, for the main view's total: the list's own count, plus what the
+ * attention snapshot's shops (`{ platform, name, inquiry }`) say of the shops whose rows the
+ * list does not have. A shop the list could not read is missing from the list, but not from
+ * that shop's own front page. Null while the list's count is unknown.
+ */
+export function waitingWithUnread(model, shops) {
+  if (!model || isNil(model.waitingCount)) return null;
+
+  return model.sourceProblems
+    .filter((source) => !source.listed)
+    .reduce((total, source) => {
+      const shop = (shops || []).find((entry) => entry.platform === source.platform && entry.name === source.shop);
+
+      return total + (shop && !isNil(shop.inquiry) ? shop.inquiry : 0);
+    }, model.waitingCount);
 }
 
 export function buildInquiriesModel(data, logos) {
