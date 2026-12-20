@@ -29,6 +29,9 @@ export const TONE = {
 const INK = "text-theme-900 dark:text-theme-50";
 const OPEN =
   "ml-auto inline-flex min-h-[32px] items-center gap-1 rounded-full border border-violet-500/40 bg-violet-500/10 px-3.5 text-[11px] font-bold text-violet-800 transition-colors hover:bg-violet-500/20 dark:border-violet-300/45 dark:text-violet-100";
+// the same way in, at the size of the button in the widget's hero: for the card under it
+const OPEN_SLIM =
+  "ml-auto inline-flex items-center gap-1 rounded-full border border-violet-500/40 bg-violet-500/10 px-2.5 py-1 text-[10.5px] font-bold text-violet-800 transition-colors hover:bg-violet-500/20 dark:border-violet-300/45 dark:text-violet-100";
 const INK_2 = "text-theme-700 dark:text-theme-200";
 const INK_3 = "text-theme-600 dark:text-theme-300";
 
@@ -124,9 +127,17 @@ export function Chevron() {
 // `className` then gives it the surface of the cards around it, and `onOpen` (where the board
 // names the inquiry tab) makes its button go to that tab instead of the reading page.
 // `embedded` is the compact card inside a section that gives it its surface (the main view,
-// under the hero that counts the inquiries): no surface of its own, and no button or unread
-// shops, which the hero already shows.
-export default function ReportSummaryCard({ model, compact = false, embedded = false, className = "", onOpen = null }) {
+// under the hero that counts the inquiries): no surface of its own and no unread shops, which
+// the hero already names. It keeps its own way into the inquiry tab when `onOpen` is given;
+// `openLabel` lets the widget name that button as it names its own.
+export default function ReportSummaryCard({
+  model,
+  compact = false,
+  embedded = false,
+  className = "",
+  onOpen = null,
+  openLabel = "",
+}) {
   const ui = UI[model.lang];
   const short = compact || embedded;
   const sections = [
@@ -164,6 +175,12 @@ export default function ReportSummaryCard({ model, compact = false, embedded = f
           <span className="text-[10.5px] font-semibold text-amber-700 dark:text-amber-300">
             {ui.unread}：{model.unread.join("、")}
           </span>
+        ) : null}
+        {embedded && onOpen ? (
+          <button type="button" onClick={onOpen} className={OPEN_SLIM}>
+            {openLabel || ui.openTab}
+            <Chevron />
+          </button>
         ) : null}
         {embedded ? null : onOpen ? (
           <button type="button" onClick={onOpen} className={OPEN}>

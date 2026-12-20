@@ -1330,7 +1330,7 @@ describe("widgets/uoattention/component", () => {
       expect(within(card).getByText("見出しの一文")).toBeInTheDocument();
       expect(within(card).getAllByTestId("report-kpi")).toHaveLength(5);
       expect(within(card).getByText("12/17（木）")).toBeInTheDocument();
-      // the hero above already names unread shops and has the way in
+      // the hero above already names unread shops; no tab is named here, so there is no way in
       expect(within(card).queryByText(/取得できなかった店舗/)).not.toBeInTheDocument();
       expect(within(card).queryByRole("link")).not.toBeInTheDocument();
       expect(within(card).queryByRole("button")).not.toBeInTheDocument();
@@ -1379,7 +1379,7 @@ describe("widgets/uoattention/component", () => {
       expect(screen.queryByTestId("report-business")).not.toBeInTheDocument();
     });
 
-    it("has one way in: the list's button opens the inquiry tab the board names, at its top", () => {
+    it("has a way in on the hero and on the report card: each opens the inquiry tab the board names, at its top", () => {
       // the board scrolls inside #inner_wrapper; the button sits partway down the main view
       const scroller = document.createElement("div");
       scroller.id = "inner_wrapper";
@@ -1388,12 +1388,22 @@ describe("widgets/uoattention/component", () => {
       const setActiveTab = mainView({ tab: "問い合わせ" });
 
       const summary = screen.getByTestId("inquiry-summary");
+      const card = screen.getByTestId("inquiry-report-card");
       expect(within(summary).getAllByRole("button")).toHaveLength(1);
+      // the report card keeps a button of its own, named like the hero's
+      expect(within(card).getAllByRole("button")).toHaveLength(1);
       expect(screen.queryByRole("link", { name: /日報を開く/ })).not.toBeInTheDocument();
-      expect(within(screen.getByTestId("inquiry-report-card")).queryByRole("button")).not.toBeInTheDocument();
-      fireEvent.click(within(summary).getByRole("button", { name: "uoattention.openInquiries.openList" }));
       const slug = encodeURIComponent("問い合わせ");
+
+      fireEvent.click(within(card).getByRole("button", { name: "uoattention.openInquiries.openList" }));
       expect(setActiveTab).toHaveBeenCalledWith(slug);
+      expect(window.location.hash).toBe(`#${slug}`);
+      expect(scroller.scrollTop).toBe(0);
+
+      window.location.hash = "";
+      scroller.scrollTop = 640;
+      fireEvent.click(within(summary).getByRole("button", { name: "uoattention.openInquiries.openList" }));
+      expect(setActiveTab).toHaveBeenCalledTimes(2);
       expect(window.location.hash).toBe(`#${slug}`);
       expect(scroller.scrollTop).toBe(0);
       window.location.hash = "";
