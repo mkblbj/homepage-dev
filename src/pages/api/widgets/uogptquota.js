@@ -136,6 +136,7 @@ export default async function handler(req, res) {
   return res.status(200).json(
     buildQuotaSummary({
       accounts,
+      accountFilter,
       forecasts: byId(forecastList),
       profiles: byId(profileList),
       cost,

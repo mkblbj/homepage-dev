@@ -96,6 +96,18 @@ describe("components/widgets/uogptquota", () => {
     expect(within(strip(container)).getByText("uogptquota.recoversAt")).toBeInTheDocument();
   });
 
+  it("tags an account that CPR has switched off", () => {
+    const data = summary({
+      accounts: [{ ...summary().accounts[0], name: "0406", paused: true }],
+    });
+    const { container } = renderCard({ data });
+    expect(within(strip(container)).getByLabelText("uogptquota.paused")).toBeInTheDocument();
+
+    fireEvent.click(strip(container));
+    const panel = screen.getByRole("region", { name: "uogptquota.detailTitle" });
+    expect(within(panel).getByText("uogptquota.paused")).toBeInTheDocument();
+  });
+
   it("keeps the last numbers but greys them out when CPR is unreachable", () => {
     const { container } = renderCard({ error: new Error("502") });
     const card = strip(container);
