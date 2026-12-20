@@ -1368,6 +1368,7 @@
             "none": "没有未回复的咨询",
             "laneEmpty": "没有未回复",
             "openList": "打开清单",
+            "overdueHint": "乐天 RMS 统计的“已过 1 个营业日”件数（不含煤炉）",
             "sourceProblems": "读取失败的店铺",
             "closedNoReply": "未回复就已关闭（最近 {{hours}} 小时）{{count}} 件",
             "topic": {
