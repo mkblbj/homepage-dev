@@ -16,18 +16,19 @@
  *   - Mercari Shops' inquiries ride along (mercariInquiries): its shops get a card of their
  *     own beside 楽天's, the headline counts every platform's unanswered inquiries, and
  *     overdue stays 楽天's alone.
- *   - "inquiries" → GET /api/inquiries/open lists what is waiting for a reply. The main view
- *     carries one line about it (how many, how long, in which lane). The list itself, in four
- *     lanes by the category the customer picked on 楽天 (delivery / returns / product / other)
- *     so that people other than customer support find their own, is a second widget entry
- *     with `view: inquiries`, meant for a tab of its own; `inquiriesTab` on the main entry
- *     names that tab so the line can open it. It is optional: an older
- *     backend answers 404, and then that section is simply absent. Widget-level loading and
- *     error stay tied to /api/attention alone.
+ *   - "inquiries" → GET /api/inquiries/open lists what is waiting for a reply. On the main
+ *     view they take the hero's right side (how many, how long, in which lane), and the
+ *     orders and the reviews, which have less to say, a line each under the total. The list
+ *     itself, in four lanes by the category the customer picked on 楽天 (delivery / returns /
+ *     product / other) so that people other than customer support find their own, is a
+ *     second widget entry with `view: inquiries`, meant for a tab of its own; `inquiriesTab`
+ *     on the main entry names that tab so the hero can open it. It is optional: an older
+ *     backend answers 404, and then the hero shows its three tiles instead. Widget-level
+ *     loading and error stay tied to /api/attention alone.
  */
 import Container from "components/services/widget/container";
 import { useTranslation } from "next-i18next/pages";
-import { useCallback, useContext, useMemo, useState } from "react";
+import { Fragment, useCallback, useContext, useMemo, useState } from "react";
 
 import { DASH, buildAttentionModel, isNil } from "./attention-model.mjs";
 import { BUCKETS, buildInquiriesModel } from "./inquiries-model.mjs";
@@ -183,7 +184,10 @@ function SourceChip({ name, source, t }) {
 
 function KpiCard({ label, hint, value, sub, subAlert }) {
   return (
-    <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-theme-300/30 bg-theme-100/60 p-3.5 dark:border-white/[0.06] dark:bg-white/[0.03]">
+    <div
+      data-testid="kpi-card"
+      className="flex min-w-0 flex-col gap-2 rounded-xl border border-theme-300/30 bg-theme-100/60 p-3.5 dark:border-white/[0.06] dark:bg-white/[0.03]"
+    >
       <span className="flex items-center gap-1.5 text-[11px] font-bold text-theme-800 dark:text-theme-100">
         {label}
         {hint ? <span className="font-medium text-theme-600 dark:text-theme-300">{hint}</span> : null}
@@ -597,8 +601,9 @@ function InquiryRow({ item, open, onToggle, closed = false, t }) {
   );
 }
 
-// The lane's waits as one thin bar: under 12 h, 12 to 24 h, a day or more.
-function WaitSplit({ buckets, t }) {
+// The waits as one bar: under 12 h, 12 to 24 h, a day or more. Thin under a lane's head,
+// `thick` in the hero.
+function WaitSplit({ buckets, thick = false, t }) {
   const split = BUCKETS.filter((bucket) => buckets[bucket] > 0);
   if (split.length === 0) return null;
 
@@ -607,7 +612,7 @@ function WaitSplit({ buckets, t }) {
       data-testid="lane-split"
       role="img"
       aria-label={BUCKETS.map((bucket) => `${t(`${NS}.openInquiries.bucket.${bucket}`)} ${buckets[bucket]}`).join("、")}
-      className="flex h-[3px] gap-0.5"
+      className={`flex gap-0.5 ${thick ? "h-2" : "h-[3px]"}`}
     >
       {split.map((bucket) => (
         <span
@@ -729,80 +734,115 @@ function updatedText(model, t) {
   }`;
 }
 
-// The main view's one line about inquiries: how many wait, how long, and in which lane. The
-// list itself lives on a tab of its own (a widget with view: inquiries); when the board says
-// which tab that is, the line opens it.
-// The line about unanswered inquiries, and under it, when there is one, the latest daily
-// report's headline and figures: one card, one way into the inquiry tab. It is also the only
-// place the main view counts them, so it says what the KPI tile used to: how many 楽天 itself
-// counts as overdue (`overdue`, from the attention snapshot; null when unknown) and how many
-// of those waiting are Mercari's.
-function InquirySummary({ model, overdue, report = null, cardCls, onOpenList, t }) {
+// The hero's left side: everything waiting, as one number and one bar of its three parts.
+// Beside the tiles the parts are named on one line. When the inquiries take the hero's right
+// side (`detailed`) the orders and the reviews have no tile, so each part gets a line of its
+// own: its count, and the note its tile carried.
+function HeroTotal({ model, detailed, t }) {
+  const totalForBar = Math.max(1, (model.pending || 0) + (model.inquiry || 0) + (model.reviews || 0));
+  const pct = (v) => `${((v || 0) / totalForBar) * 100}%`;
+  const parts = [
+    {
+      key: "pending",
+      color: ACCENT,
+      label: t(`${NS}.pendingOrders`),
+      value: model.pending,
+      note: t(`${NS}.spreadOverShops`, { count: model.shops.filter((x) => x.pending > 0).length }),
+    },
+    { key: "inquiry", color: WARN, label: t(`${NS}.inquiries`), value: model.inquiry },
+    {
+      key: "reviews",
+      color: INFO,
+      label: t(`${NS}.reviews`),
+      hint: t(`${NS}.reviewsRange`),
+      value: model.reviews,
+      note: t(`${NS}.reviewSplit`, {
+        product: fmtNullable(t, model.productReviews),
+        shop: fmtNullable(t, model.shopReviews),
+      }),
+    },
+  ];
+
+  return (
+    <div className="flex min-w-0 flex-col justify-center gap-2.5 border-b border-theme-300/30 p-4 @2xl:border-b-0 @2xl:border-r dark:border-white/10">
+      <span className="text-[10.5px] font-bold tracking-wide text-theme-700 dark:text-theme-200">
+        {t(`${NS}.openTotal`)}
+      </span>
+      <span className="flex items-baseline gap-1.5">
+        <span className="text-[42px] font-extrabold leading-[0.9] tabular-nums text-theme-900 dark:text-theme-50">
+          {fmtNullable(t, model.total)}
+        </span>
+        <span className="text-[13px] font-bold text-theme-600 dark:text-theme-300">{t(`${NS}.unit`)}</span>
+      </span>
+      {model.totalPartial ? (
+        <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-300">
+          {t(`${NS}.totalExcludesUnknown`)}
+        </span>
+      ) : null}
+      <span className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-theme-300/40 dark:bg-white/10">
+        {parts.map((part) => (
+          <span
+            key={part.key}
+            className="block rounded-full"
+            style={{ width: pct(part.value), backgroundColor: part.color }}
+          />
+        ))}
+      </span>
+      {detailed ? (
+        <span className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-baseline gap-x-2.5 gap-y-1.5 text-[11px]">
+          {parts.map((part) => (
+            <Fragment key={part.key}>
+              <span
+                data-testid="hero-part"
+                data-part={part.key}
+                className="flex items-center gap-1.5 font-medium text-theme-700 dark:text-theme-200"
+              >
+                <span className="h-2 w-2 shrink-0 rounded-[3px]" style={{ backgroundColor: part.color }} />
+                {part.label}
+                {part.hint ? <span className="text-theme-600 dark:text-theme-300">{part.hint}</span> : null}
+              </span>
+              <span className="text-right text-[14px] font-extrabold leading-none tabular-nums text-theme-900 dark:text-theme-50">
+                {fmtNullable(t, part.value)}
+              </span>
+              <span className="truncate text-[10px] font-medium tabular-nums text-theme-600 dark:text-theme-300">
+                {part.note || ""}
+              </span>
+            </Fragment>
+          ))}
+        </span>
+      ) : (
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-theme-700 dark:text-theme-200">
+          {parts.map((part) => (
+            <span key={part.key} className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-[3px]" style={{ backgroundColor: part.color }} />
+              {part.label} {fmtNullable(t, part.value)}
+            </span>
+          ))}
+        </span>
+      )}
+      {model.lastError ? (
+        <span className="font-mono text-[10.5px] font-medium text-rose-600 dark:text-rose-300">{model.lastError}</span>
+      ) : null}
+    </div>
+  );
+}
+
+// The hero's right side while the list of inquiries can be read: the only place the main view
+// counts them. How many wait; how many 楽天 itself counts as overdue (`overdue`, from the
+// attention snapshot; null when unknown) and how many are Mercari's; how the waits split, as
+// one bar and its three groups; a block per topic in the topic's colour; the shops that could
+// not be read. The list itself lives on a tab of its own (a widget with view: inquiries); when
+// the board says which tab that is, the button opens it.
+function HeroInquiries({ model, overdue, onOpenList, t }) {
   const allRead = model.sourceProblems.length === 0;
 
   return (
-    <section data-testid="inquiry-summary" className={`flex min-w-0 flex-col ${cardCls}`}>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-3 py-2">
-        <span className="flex items-baseline gap-2">
-          <span className="text-[12px] font-bold text-theme-800 dark:text-theme-100">
-            {t(`${NS}.openInquiries.title`)}
-          </span>
-          <span className="flex items-baseline gap-0.5">
-            <span
-              data-testid="inquiries-waiting"
-              className={`text-[20px] font-extrabold leading-none tabular-nums ${INK}`}
-            >
-              {fmtNullable(t, model.waitingCount)}
-            </span>
-            <span className={`text-[10px] font-bold ${INK_3}`}>{t(`${NS}.unit`)}</span>
-          </span>
+    <div data-testid="inquiry-summary" className="flex min-w-0 flex-col gap-2.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="text-[12px] font-bold text-theme-800 dark:text-theme-100">
+          {t(`${NS}.openInquiries.title`)}
         </span>
-        {overdue !== undefined || model.mercariCount > 0 ? (
-          <span className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10.5px] font-semibold ${INK_2}`}>
-            {overdue !== undefined ? (
-              <span
-                data-testid="inquiry-overdue"
-                title={t(`${NS}.openInquiries.overdueHint`)}
-                className={
-                  overdue > 0
-                    ? `inline-flex rounded-md border px-1.5 py-px font-extrabold tabular-nums ${RATING_TONE[1]}`
-                    : `tabular-nums ${INK_3}`
-                }
-              >
-                {t(`${NS}.overdue`)} {fmtNullable(t, overdue)} {t(`${NS}.unit`)}
-              </span>
-            ) : null}
-            {overdue !== undefined && model.mercariCount > 0 ? <Dot /> : null}
-            {model.mercariCount > 0 ? (
-              <span data-testid="inquiry-mercari-share" className="tabular-nums">
-                {t(`${NS}.mercariShare`, { count: fmt(t, model.mercariCount) })}
-              </span>
-            ) : null}
-          </span>
-        ) : null}
-        <WaitBuckets model={model} t={t} />
-        {model.waiting.length > 0 ? (
-          <span data-testid="inquiry-lane-counts" className="flex flex-wrap items-center gap-1.5">
-            {model.lanes.map((lane) => (
-              <span
-                key={lane.topic}
-                data-topic={lane.topic}
-                className={`inline-flex items-baseline gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${TOPIC_TONE[lane.topic].pill}`}
-              >
-                {t(`${NS}.openInquiries.topic.${lane.topic}`)}
-                <span className={`text-[11px] font-extrabold tabular-nums ${INK}`}>{fmt(t, lane.count)}</span>
-              </span>
-            ))}
-          </span>
-        ) : null}
-        {/* all clear only when every shop was read: a shop that failed may still hold some */}
-        {model.waiting.length === 0 && model.waitingCount === 0 && allRead ? (
-          <span className="text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">
-            {t(`${NS}.openInquiries.none`)}
-          </span>
-        ) : null}
-        <SourceProblems model={model} t={t} />
-        <span className="ml-auto flex items-center gap-3">
+        <span className="ml-auto flex items-center gap-2.5">
           <span title={model.generatedAtJST || undefined} className={`text-[10px] font-medium tabular-nums ${INK_3}`}>
             {updatedText(model, t)}
           </span>
@@ -810,7 +850,7 @@ function InquirySummary({ model, overdue, report = null, cardCls, onOpenList, t 
             <button
               type="button"
               onClick={onOpenList}
-              className="inline-flex items-center gap-1 rounded-full border border-theme-300/50 px-2.5 py-1 text-[10.5px] font-bold text-theme-600 transition-colors hover:border-theme-400 hover:bg-theme-200/40 dark:border-theme-600/50 dark:text-theme-300 dark:hover:bg-white/10"
+              className="inline-flex items-center gap-1 rounded-full border border-theme-300/50 px-2.5 py-1 text-[10.5px] font-bold text-theme-600 transition-colors hover:border-theme-400 hover:bg-theme-200/40 dark:border-theme-600/50 dark:text-theme-200 dark:hover:bg-white/10"
             >
               {t(`${NS}.openInquiries.openList`)}
               <StrokeIcon size={11} strokeWidth={2.4} d="m9 6 6 6-6 6" />
@@ -818,12 +858,73 @@ function InquirySummary({ model, overdue, report = null, cardCls, onOpenList, t 
           ) : null}
         </span>
       </div>
-      {report ? (
-        <div className="border-t border-theme-300/40 px-3 pb-3 pt-2.5 dark:border-white/10">
-          <ReportSummaryCard model={report} embedded />
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-1.5">
+        <span className="flex items-baseline gap-1">
+          <span
+            data-testid="inquiries-waiting"
+            className={`text-[30px] font-extrabold leading-[0.9] tabular-nums ${INK}`}
+          >
+            {fmtNullable(t, model.waitingCount)}
+          </span>
+          <span className={`text-[11px] font-bold ${INK_3}`}>{t(`${NS}.unit`)}</span>
+        </span>
+        <span className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 pb-px text-[10.5px] font-semibold ${INK_2}`}>
+          <span
+            data-testid="inquiry-overdue"
+            title={t(`${NS}.openInquiries.overdueHint`)}
+            className={
+              overdue > 0
+                ? `inline-flex rounded-md border px-1.5 py-px font-extrabold tabular-nums ${RATING_TONE[1]}`
+                : `tabular-nums ${INK_3}`
+            }
+          >
+            {t(`${NS}.overdue`)} {fmtNullable(t, overdue)} {t(`${NS}.unit`)}
+          </span>
+          {model.mercariCount > 0 ? (
+            <>
+              <Dot />
+              <span data-testid="inquiry-mercari-share" className="tabular-nums">
+                {t(`${NS}.mercariShare`, { count: fmt(t, model.mercariCount) })}
+              </span>
+            </>
+          ) : null}
+        </span>
+      </div>
+      {model.buckets && model.waitingCount > 0 ? (
+        <div className="flex flex-col gap-1.5">
+          <WaitSplit buckets={model.buckets} thick t={t} />
+          <WaitBuckets model={model} t={t} />
         </div>
       ) : null}
-    </section>
+      {model.waiting.length > 0 ? (
+        <div data-testid="inquiry-lane-counts" className="grid grid-cols-2 gap-2 @5xl:grid-cols-4">
+          {model.lanes.map((lane) => (
+            <span
+              key={lane.topic}
+              data-topic={lane.topic}
+              className={`flex min-w-0 items-center gap-1.5 rounded-lg border px-2 py-1.5 ${TOPIC_TONE[lane.topic].band}`}
+            >
+              <span className={`inline-flex shrink-0 ${TOPIC_TONE[lane.topic].icon}`}>
+                <StrokeIcon size={15} d={TOPIC_ICON[lane.topic]} />
+              </span>
+              <span className={`min-w-0 flex-1 truncate text-[11px] font-bold ${INK}`}>
+                {t(`${NS}.openInquiries.topic.${lane.topic}`)}
+              </span>
+              <span className={`text-[17px] font-extrabold leading-none tabular-nums ${INK}`}>
+                {fmt(t, lane.count)}
+              </span>
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {/* all clear only when every shop was read: a shop that failed may still hold some */}
+      {model.waiting.length === 0 && model.waitingCount === 0 && allRead ? (
+        <span className="text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">
+          {t(`${NS}.openInquiries.none`)}
+        </span>
+      ) : null}
+      <SourceProblems model={model} t={t} />
+    </div>
   );
 }
 
@@ -929,7 +1030,7 @@ export default function Component({ service }) {
   const [openReviews, setOpenReviews] = useState(() => new Set());
 
   // A widget with view: inquiries is the list of inquiries alone, on a tab of its own, and
-  // reads nothing else. The main view carries one line about them and can open that tab.
+  // reads nothing else. The main view counts them in its hero and can open that tab.
   const listOnly = widget.view === "inquiries";
   const tabs = useContext(TabContext);
   const { data, error, mutate } = useWidgetAPI(widget, listOnly ? "" : "attention", { refreshInterval });
@@ -946,8 +1047,8 @@ export default function Component({ service }) {
     () => (inquiriesError ? null : buildInquiriesModel(inquiriesData, logos)),
     [inquiriesData, inquiriesError, logos],
   );
-  // The daily report heads the list's tab, and its figures sit under the line about inquiries
-  // on the main view. No report yet (or an older backend) leaves it out.
+  // The daily report heads the list's tab, and its figures sit under the hero on the main
+  // view. No report yet (or an older backend) leaves it out.
   const { data: reportData, error: reportError } = useWidgetAPI(widget, "audit", {
     refreshInterval: REPORT_REFRESH_INTERVAL,
   });
@@ -1034,8 +1135,7 @@ export default function Component({ service }) {
     ratingFilter === 0 ? model.recentReviews : model.recentReviews.filter((r) => r.rating === ratingFilter);
   const feed = feedExpanded ? matching : matching.slice(0, FEED_PREVIEW_COUNT);
   const hiddenCount = matching.length - feed.length;
-  const totalForBar = Math.max(1, (model.pending || 0) + (model.inquiry || 0) + (model.reviews || 0));
-  const pct = (v) => `${((v || 0) / totalForBar) * 100}%`;
+  const openList = inquiriesTab && setActiveTab ? openInquiriesTab : null;
 
   return (
     <Container service={service}>
@@ -1084,57 +1184,20 @@ export default function Component({ service }) {
           ) : null}
         </div>
 
-        {/* hero + KPI */}
-        <section className={`grid grid-cols-1 @2xl:grid-cols-[340px_1fr] ${cardCls}`}>
-          <div className="flex min-w-0 flex-col justify-center gap-2.5 border-b border-theme-300/30 p-4 @2xl:border-b-0 @2xl:border-r dark:border-white/10">
-            <span className="text-[10.5px] font-bold tracking-wide text-theme-700 dark:text-theme-200">
-              {t(`${NS}.openTotal`)}
-            </span>
-            <span className="flex items-baseline gap-1.5">
-              <span className="text-[42px] font-extrabold leading-[0.9] tabular-nums text-theme-900 dark:text-theme-50">
-                {fmtNullable(t, model.total)}
-              </span>
-              <span className="text-[13px] font-bold text-theme-600 dark:text-theme-300">{t(`${NS}.unit`)}</span>
-            </span>
-            {model.totalPartial ? (
-              <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-300">
-                {t(`${NS}.totalExcludesUnknown`)}
-              </span>
-            ) : null}
-            <span className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-theme-300/40 dark:bg-white/10">
-              <span className="block rounded-full" style={{ width: pct(model.pending), backgroundColor: ACCENT }} />
-              <span className="block rounded-full" style={{ width: pct(model.inquiry), backgroundColor: WARN }} />
-              <span className="block rounded-full" style={{ width: pct(model.reviews), backgroundColor: INFO }} />
-            </span>
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-theme-700 dark:text-theme-200">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-[3px]" style={{ backgroundColor: ACCENT }} />
-                {t(`${NS}.pendingOrders`)} {fmtNullable(t, model.pending)}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-[3px]" style={{ backgroundColor: WARN }} />
-                {t(`${NS}.inquiries`)} {fmtNullable(t, model.inquiry)}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-[3px]" style={{ backgroundColor: INFO }} />
-                {t(`${NS}.reviews`)} {fmtNullable(t, model.reviews)}
-              </span>
-            </span>
-            {model.lastError ? (
-              <span className="font-mono text-[10.5px] font-medium text-rose-600 dark:text-rose-300">
-                {model.lastError}
-              </span>
-            ) : null}
-          </div>
-
-          <div className={`grid min-w-0 grid-cols-1 gap-3 p-4 ${inquiries ? "@lg:grid-cols-2" : "@lg:grid-cols-3"}`}>
-            <KpiCard
-              label={t(`${NS}.pendingOrders`)}
-              value={fmtNullable(t, model.pending)}
-              sub={t(`${NS}.spreadOverShops`, { count: model.shops.filter((x) => x.pending > 0).length })}
-            />
-            {/* the card below counts the inquiries and says the rest; without it, this tile does */}
-            {inquiries ? null : (
+        {/* hero: the total, then the inquiries; without their list, the three tiles */}
+        <section className={`grid grid-cols-1 @2xl:grid-cols-[340px_minmax(0,1fr)] ${cardCls}`}>
+          <HeroTotal model={model} detailed={Boolean(inquiries)} t={t} />
+          {inquiries ? (
+            <div className="flex min-w-0 flex-col justify-center p-4">
+              <HeroInquiries model={inquiries} overdue={model.overdue} onOpenList={openList} t={t} />
+            </div>
+          ) : (
+            <div className="grid min-w-0 grid-cols-1 gap-3 p-4 @lg:grid-cols-3">
+              <KpiCard
+                label={t(`${NS}.pendingOrders`)}
+                value={fmtNullable(t, model.pending)}
+                sub={t(`${NS}.spreadOverShops`, { count: model.shops.filter((x) => x.pending > 0).length })}
+              />
               <KpiCard
                 label={t(`${NS}.inquiries`)}
                 value={fmtNullable(t, model.inquiry)}
@@ -1143,37 +1206,28 @@ export default function Component({ service }) {
                 }`}
                 subAlert={model.overdue > 0}
               />
-            )}
-            <KpiCard
-              label={t(`${NS}.reviews`)}
-              hint={t(`${NS}.reviewsRange`)}
-              value={fmtNullable(t, model.reviews)}
-              sub={t(`${NS}.reviewSplit`, {
-                product: fmtNullable(t, model.productReviews),
-                shop: fmtNullable(t, model.shopReviews),
-              })}
-            />
-          </div>
+              <KpiCard
+                label={t(`${NS}.reviews`)}
+                hint={t(`${NS}.reviewsRange`)}
+                value={fmtNullable(t, model.reviews)}
+                sub={t(`${NS}.reviewSplit`, {
+                  product: fmtNullable(t, model.productReviews),
+                  shop: fmtNullable(t, model.shopReviews),
+                })}
+              />
+            </div>
+          )}
         </section>
 
-        {inquiries ? (
-          <InquirySummary
-            model={inquiries}
-            overdue={model.overdue}
-            report={report}
-            cardCls={cardCls}
-            onOpenList={inquiriesTab && setActiveTab ? openInquiriesTab : null}
-            t={t}
-          />
+        {/* the latest daily report: under the hero, whose button already opens the inquiry tab;
+            without the list (an older backend) it stands on its own and brings its own button */}
+        {report && inquiries ? (
+          <section className={`px-3 pb-3 pt-2.5 ${cardCls}`}>
+            <ReportSummaryCard model={report} embedded />
+          </section>
         ) : null}
-        {/* without the list (an older backend), the report stands on its own */}
-        {!inquiries && report ? (
-          <ReportSummaryCard
-            model={report}
-            compact
-            className={cardCls}
-            onOpen={inquiriesTab && setActiveTab ? openInquiriesTab : null}
-          />
+        {report && !inquiries ? (
+          <ReportSummaryCard model={report} compact className={cardCls} onOpen={openList} />
         ) : null}
 
         {/* per-shop board: a card for each shop with something to handle, the rest on one line */}
