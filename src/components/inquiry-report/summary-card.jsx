@@ -119,12 +119,13 @@ export function Chevron() {
   );
 }
 
-// `compact` (the main view, under the line about unanswered inquiries) keeps the headline and
+// `compact` (the main view, when the list of inquiries cannot be read) keeps the headline and
 // the five figures and leaves the points and the section links to the list's tab and the page;
 // `className` then gives it the surface of the cards around it, and `onOpen` (where the board
 // names the inquiry tab) makes its button go to that tab instead of the reading page.
-// `embedded` is the compact card inside another one (the line about unanswered inquiries): no
-// surface of its own, and no button or unread shops, which that card already shows.
+// `embedded` is the compact card inside a section that gives it its surface (the main view,
+// under the hero that counts the inquiries): no surface of its own, and no button or unread
+// shops, which the hero already shows.
 export default function ReportSummaryCard({ model, compact = false, embedded = false, className = "", onOpen = null }) {
   const ui = UI[model.lang];
   const short = compact || embedded;

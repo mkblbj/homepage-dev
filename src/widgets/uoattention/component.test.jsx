@@ -1008,10 +1008,10 @@ describe("widgets/uoattention/component", () => {
     });
   });
 
-  describe("the one line about inquiries on the main view", () => {
+  describe("the inquiries in the hero of the main view", () => {
     const summary = () => screen.queryByTestId("inquiry-summary");
 
-    it("says how many wait, how long and in which lane, between the KPIs and the shop board", () => {
+    it("says how many wait, how long and in which lane, beside the total and before the shop board", () => {
       withInquiries(openInquiries());
       const { container } = render();
 
@@ -1053,13 +1053,26 @@ describe("widgets/uoattention/component", () => {
       );
     });
 
-    it("stands in for the inquiry tile: 楽天's overdue count and Mercari's share are on the line", () => {
+    it("takes the hero's right side: no tiles, and the orders and the reviews a line each under the total", () => {
       const base = snapshot();
       mockData(snapshot({ summary: { ...base.summary, overdueInquiryCount: 2 } }), vi.fn(), undefined, {
         data: openInquiries(),
         error: undefined,
       });
       render();
+
+      expect(screen.queryAllByTestId("kpi-card")).toHaveLength(0);
+      // the bar's three parts, each with its count and the note its tile carried
+      expect(
+        screen
+          .getAllByTestId("hero-part")
+          .map((el) => [el.dataset.part, el.nextSibling.textContent, el.nextSibling.nextSibling.textContent]),
+      ).toEqual([
+        ["pending", "0", "uoattention.spreadOverShops"],
+        ["inquiry", "1", ""],
+        ["reviews", "9", "uoattention.reviewSplit"],
+      ]);
+      expect(screen.getAllByTestId("hero-part")[2]).toHaveTextContent("uoattention.reviewsRange");
 
       // overdue is 楽天's own count, from the attention snapshot; the share is counted on the list
       expect(within(summary()).getByTestId("inquiry-overdue")).toHaveTextContent(
@@ -1070,8 +1083,11 @@ describe("widgets/uoattention/component", () => {
         "uoattention.openInquiries.overdueHint",
       );
       expect(within(summary()).getByTestId("inquiry-mercari-share")).toHaveTextContent("uoattention.mercariShare");
-      // one place counts the inquiries: no tile of their own beside orders and reviews
-      expect(screen.queryByText("uoattention.inquiries")).not.toBeInTheDocument();
+      // the waits as one bar, a part for each group that has any
+      expect([...within(summary()).getByTestId("lane-split").children].map((el) => el.dataset.bucket)).toEqual([
+        "normal",
+        "warn",
+      ]);
     });
 
     it("shows an unknown overdue count as a dash, and no share while no Mercari inquiry waits", () => {
@@ -1089,12 +1105,14 @@ describe("widgets/uoattention/component", () => {
       expect(within(summary()).queryByTestId("inquiry-mercari-share")).not.toBeInTheDocument();
     });
 
-    it("leaves the inquiry tile in place while there is no list to count them", () => {
+    it("falls back to the three tiles while there is no list to count the inquiries", () => {
       mockData(snapshot(), vi.fn(), undefined, { data: undefined, error: { message: "HTTP Error", status: 404 } });
       render();
 
       expect(summary()).not.toBeInTheDocument();
+      expect(screen.getAllByTestId("kpi-card")).toHaveLength(3);
       expect(screen.getByText("uoattention.inquiries")).toBeInTheDocument();
+      expect(screen.queryByTestId("hero-part")).not.toBeInTheDocument();
     });
 
     it("opens the inquiry tab when the board names it, the way a click on the tab does", () => {
@@ -1149,7 +1167,7 @@ describe("widgets/uoattention/component", () => {
       expect(within(summary()).getByTestId("inquiry-source-problems")).toHaveTextContent("kurumu");
     });
 
-    it("drops the line when a re-read fails, instead of showing the last numbers as current", () => {
+    it("drops the inquiries when a re-read fails, instead of showing the last numbers as current", () => {
       mockData(snapshot(), vi.fn(), undefined, { data: openInquiries(), error: new Error("HTTP 502") });
       render();
 
@@ -1157,7 +1175,7 @@ describe("widgets/uoattention/component", () => {
       expect(screen.getByText("uoattention.title")).toBeInTheDocument();
     });
 
-    it("leaves the line out, and the rest of the widget intact, when the endpoint fails", () => {
+    it("leaves the inquiries out, and the rest of the widget intact, when the endpoint fails", () => {
       mockData(snapshot(), vi.fn(), undefined, { data: undefined, error: { message: "HTTP Error", status: 404 } });
       render();
 
@@ -1166,7 +1184,7 @@ describe("widgets/uoattention/component", () => {
       expect(screen.getByText("uoattention.byShop")).toBeInTheDocument();
     });
 
-    it("leaves the line out when the endpoint returns nothing usable", () => {
+    it("leaves the inquiries out when the endpoint returns nothing usable", () => {
       for (const data of [undefined, { error: { message: "not found" } }, { ok: false, items: [] }]) {
         withInquiries(data);
         const { unmount } = render();
@@ -1268,16 +1286,21 @@ describe("widgets/uoattention/component", () => {
       return setActiveTab;
     }
 
-    it("puts the headline and the five figures inside the card about unanswered inquiries", () => {
+    it("puts the headline and the five figures in a card of their own, under the hero", () => {
       mainView();
 
       const summary = screen.getByTestId("inquiry-summary");
-      const card = within(summary).getByTestId("inquiry-report-card");
+      const card = screen.getByTestId("inquiry-report-card");
+      expect(within(summary).queryByTestId("inquiry-report-card")).not.toBeInTheDocument();
+      expect(summary.compareDocumentPosition(card)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(screen.getByText("uoattention.byShop").compareDocumentPosition(card)).toBe(
+        Node.DOCUMENT_POSITION_PRECEDING,
+      );
       expect(card).toHaveAttribute("data-embedded", "true");
       expect(within(card).getByText("見出しの一文")).toBeInTheDocument();
       expect(within(card).getAllByTestId("report-kpi")).toHaveLength(5);
       expect(within(card).getByText("12/17（木）")).toBeInTheDocument();
-      // the card above already names unread shops and has the way in
+      // the hero above already names unread shops and has the way in
       expect(within(card).queryByText(/取得できなかった店舗/)).not.toBeInTheDocument();
       expect(within(card).queryByRole("link")).not.toBeInTheDocument();
       expect(within(card).queryByRole("button")).not.toBeInTheDocument();
@@ -1303,7 +1326,7 @@ describe("widgets/uoattention/component", () => {
       });
       render();
 
-      const notes = within(screen.getByTestId("inquiry-summary")).getByTestId("report-business");
+      const notes = within(screen.getByTestId("inquiry-report-card")).getByTestId("report-business");
       expect(within(notes).getByText("経営上の留意事項")).toBeInTheDocument();
       expect(within(notes).getByText("欠品が最多のため在庫表示を見直します")).toBeInTheDocument();
       // every kind with its count, most first
@@ -1336,7 +1359,8 @@ describe("widgets/uoattention/component", () => {
 
       const summary = screen.getByTestId("inquiry-summary");
       expect(within(summary).getAllByRole("button")).toHaveLength(1);
-      expect(within(summary).queryByRole("link", { name: /日報を開く/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /日報を開く/ })).not.toBeInTheDocument();
+      expect(within(screen.getByTestId("inquiry-report-card")).queryByRole("button")).not.toBeInTheDocument();
       fireEvent.click(within(summary).getByRole("button", { name: "uoattention.openInquiries.openList" }));
       const slug = encodeURIComponent("問い合わせ");
       expect(setActiveTab).toHaveBeenCalledWith(slug);
