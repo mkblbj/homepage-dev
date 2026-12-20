@@ -733,8 +733,11 @@ function updatedText(model, t) {
 // list itself lives on a tab of its own (a widget with view: inquiries); when the board says
 // which tab that is, the line opens it.
 // The line about unanswered inquiries, and under it, when there is one, the latest daily
-// report's headline and figures: one card, one way into the inquiry tab.
-function InquirySummary({ model, report = null, cardCls, onOpenList, t }) {
+// report's headline and figures: one card, one way into the inquiry tab. It is also the only
+// place the main view counts them, so it says what the KPI tile used to: how many 楽天 itself
+// counts as overdue (`overdue`, from the attention snapshot; null when unknown) and how many
+// of those waiting are Mercari's.
+function InquirySummary({ model, overdue, report = null, cardCls, onOpenList, t }) {
   const allRead = model.sourceProblems.length === 0;
 
   return (
@@ -747,13 +750,36 @@ function InquirySummary({ model, report = null, cardCls, onOpenList, t }) {
           <span className="flex items-baseline gap-0.5">
             <span
               data-testid="inquiries-waiting"
-              className={`text-[16px] font-extrabold leading-none tabular-nums ${INK}`}
+              className={`text-[20px] font-extrabold leading-none tabular-nums ${INK}`}
             >
               {fmtNullable(t, model.waitingCount)}
             </span>
             <span className={`text-[10px] font-bold ${INK_3}`}>{t(`${NS}.unit`)}</span>
           </span>
         </span>
+        {overdue !== undefined || model.mercariCount > 0 ? (
+          <span className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10.5px] font-semibold ${INK_2}`}>
+            {overdue !== undefined ? (
+              <span
+                data-testid="inquiry-overdue"
+                title={t(`${NS}.openInquiries.overdueHint`)}
+                className={
+                  overdue > 0
+                    ? `inline-flex rounded-md border px-1.5 py-px font-extrabold tabular-nums ${RATING_TONE[1]}`
+                    : `tabular-nums ${INK_3}`
+                }
+              >
+                {t(`${NS}.overdue`)} {fmtNullable(t, overdue)} {t(`${NS}.unit`)}
+              </span>
+            ) : null}
+            {overdue !== undefined && model.mercariCount > 0 ? <Dot /> : null}
+            {model.mercariCount > 0 ? (
+              <span data-testid="inquiry-mercari-share" className="tabular-nums">
+                {t(`${NS}.mercariShare`, { count: fmt(t, model.mercariCount) })}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
         <WaitBuckets model={model} t={t} />
         {model.waiting.length > 0 ? (
           <span data-testid="inquiry-lane-counts" className="flex flex-wrap items-center gap-1.5">
@@ -1101,20 +1127,23 @@ export default function Component({ service }) {
             ) : null}
           </div>
 
-          <div className="grid min-w-0 grid-cols-1 gap-3 p-4 @lg:grid-cols-3">
+          <div className={`grid min-w-0 grid-cols-1 gap-3 p-4 ${inquiries ? "@lg:grid-cols-2" : "@lg:grid-cols-3"}`}>
             <KpiCard
               label={t(`${NS}.pendingOrders`)}
               value={fmtNullable(t, model.pending)}
               sub={t(`${NS}.spreadOverShops`, { count: model.shops.filter((x) => x.pending > 0).length })}
             />
-            <KpiCard
-              label={t(`${NS}.inquiries`)}
-              value={fmtNullable(t, model.inquiry)}
-              sub={`${t(`${NS}.overdue`)} ${fmtNullable(t, model.overdue)} ${t(`${NS}.unit`)}${
-                model.mercari ? ` · ${t(`${NS}.mercariShare`, { count: fmtNullable(t, model.mercari.inquiry) })}` : ""
-              }`}
-              subAlert={model.overdue > 0}
-            />
+            {/* the card below counts the inquiries and says the rest; without it, this tile does */}
+            {inquiries ? null : (
+              <KpiCard
+                label={t(`${NS}.inquiries`)}
+                value={fmtNullable(t, model.inquiry)}
+                sub={`${t(`${NS}.overdue`)} ${fmtNullable(t, model.overdue)} ${t(`${NS}.unit`)}${
+                  model.mercari ? ` · ${t(`${NS}.mercariShare`, { count: fmtNullable(t, model.mercari.inquiry) })}` : ""
+                }`}
+                subAlert={model.overdue > 0}
+              />
+            )}
             <KpiCard
               label={t(`${NS}.reviews`)}
               hint={t(`${NS}.reviewsRange`)}
@@ -1130,6 +1159,7 @@ export default function Component({ service }) {
         {inquiries ? (
           <InquirySummary
             model={inquiries}
+            overdue={model.overdue}
             report={report}
             cardCls={cardCls}
             onOpenList={inquiriesTab && setActiveTab ? openInquiriesTab : null}

@@ -193,6 +193,22 @@ describe("widgets/uoattention/inquiries-model", () => {
     expect(model.waiting.map((item) => item.key).sort()).toEqual(["mercari:same", "rakuten:same"]);
   });
 
+  it("counts Mercari's share of the waiting rows, never a closed one", () => {
+    const model = buildInquiriesModel(
+      payload({
+        items: [
+          inquiry({ id: "r-1" }),
+          inquiry({ id: "m-1", platform: "mercari" }),
+          inquiry({ id: "m-2", platform: "mercari", kind: "followup" }),
+          inquiry({ id: "m-3", platform: "mercari", kind: "closed_no_reply" }),
+        ],
+      }),
+    );
+
+    expect(model.mercariCount).toBe(2);
+    expect(buildInquiriesModel(payload({ items: [inquiry({ id: "r-1" })] })).mercariCount).toBe(0);
+  });
+
   it("resolves shop logos like the review feed and gives Mercari its own mark", () => {
     const logos = { shops: [{ shopName: "3911", logoUrl: "https://cabinet.example/3911.jpg" }] };
     const model = buildInquiriesModel(

@@ -1355,6 +1355,7 @@
             "none": "No inquiries are waiting for a reply",
             "laneEmpty": "Nothing waiting",
             "openList": "Open the list",
+            "overdueHint": "What Rakuten RMS counts as past one business day (Mercari not included)",
             "sourceProblems": "Could not read",
             "closedNoReply": "Closed without a reply (last {{hours}}h): {{count}}",
             "topic": {

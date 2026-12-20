@@ -246,6 +246,8 @@ export function buildInquiriesModel(data, logos) {
     oldestWaitingMinutes: toNullableNumber(summary.oldestWaitingMinutes),
     closedNoReplyCount: toNullableNumber(summary.closedNoReplyCount),
     waiting,
+    // Mercari's share of the rows listed, for the line that says how many wait
+    mercariCount: waiting.filter((item) => item.platform === "mercari").length,
     lanes: toLanes(waiting),
     closedNoReply: items.filter((item) => item.kind === "closed_no_reply").sort(byClosed),
     sourceProblems: sourceProblemsOf(data.sources),

@@ -1053,6 +1053,50 @@ describe("widgets/uoattention/component", () => {
       );
     });
 
+    it("stands in for the inquiry tile: 楽天's overdue count and Mercari's share are on the line", () => {
+      const base = snapshot();
+      mockData(snapshot({ summary: { ...base.summary, overdueInquiryCount: 2 } }), vi.fn(), undefined, {
+        data: openInquiries(),
+        error: undefined,
+      });
+      render();
+
+      // overdue is 楽天's own count, from the attention snapshot; the share is counted on the list
+      expect(within(summary()).getByTestId("inquiry-overdue")).toHaveTextContent(
+        "uoattention.overdue 2 uoattention.unit",
+      );
+      expect(within(summary()).getByTestId("inquiry-overdue")).toHaveAttribute(
+        "title",
+        "uoattention.openInquiries.overdueHint",
+      );
+      expect(within(summary()).getByTestId("inquiry-mercari-share")).toHaveTextContent("uoattention.mercariShare");
+      // one place counts the inquiries: no tile of their own beside orders and reviews
+      expect(screen.queryByText("uoattention.inquiries")).not.toBeInTheDocument();
+    });
+
+    it("shows an unknown overdue count as a dash, and no share while no Mercari inquiry waits", () => {
+      const base = snapshot();
+      const rakutenOnly = openInquiries();
+      mockData(snapshot({ summary: { ...base.summary, overdueInquiryCount: null } }), vi.fn(), undefined, {
+        data: { ...rakutenOnly, items: rakutenOnly.items.filter((item) => item.platform !== "mercari") },
+        error: undefined,
+      });
+      render();
+
+      expect(within(summary()).getByTestId("inquiry-overdue")).toHaveTextContent(
+        "uoattention.overdue — uoattention.unit",
+      );
+      expect(within(summary()).queryByTestId("inquiry-mercari-share")).not.toBeInTheDocument();
+    });
+
+    it("leaves the inquiry tile in place while there is no list to count them", () => {
+      mockData(snapshot(), vi.fn(), undefined, { data: undefined, error: { message: "HTTP Error", status: 404 } });
+      render();
+
+      expect(summary()).not.toBeInTheDocument();
+      expect(screen.getByText("uoattention.inquiries")).toBeInTheDocument();
+    });
+
     it("opens the inquiry tab when the board names it, the way a click on the tab does", () => {
       withInquiries(openInquiries());
       const setActiveTab = vi.fn();
