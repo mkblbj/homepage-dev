@@ -30,8 +30,8 @@ import Container from "components/services/widget/container";
 import { useTranslation } from "next-i18next/pages";
 import { Fragment, useCallback, useContext, useMemo, useState } from "react";
 
-import { DASH, buildAttentionModel, isNil } from "./attention-model.mjs";
-import { BUCKETS, buildInquiriesModel } from "./inquiries-model.mjs";
+import { DASH, buildAttentionModel, isNil, sumNullable } from "./attention-model.mjs";
+import { BUCKETS, buildInquiriesModel, waitingWithUnread } from "./inquiries-model.mjs";
 import ShopLogo from "./shop-logo";
 
 import { buildReportModel, normalizeLang } from "components/inquiry-report/report-model.mjs";
@@ -737,9 +737,13 @@ function updatedText(model, t) {
 // The hero's left side: everything waiting, as one number and one bar of its three parts.
 // Beside the tiles the parts are named on one line. When the inquiries take the hero's right
 // side (`detailed`) the orders and the reviews have no tile, so each part gets a line of its
-// own: its count, and the note its tile carried.
-function HeroTotal({ model, detailed, t }) {
-  const totalForBar = Math.max(1, (model.pending || 0) + (model.inquiry || 0) + (model.reviews || 0));
+// own: its count, and the note its tile carried. The inquiries are then counted from their
+// list (`inquiryCount`), which is read more often than the snapshot, so that the total and
+// the panel beside it never say two different numbers.
+function HeroTotal({ model, inquiryCount = null, detailed, t }) {
+  const inquiry = isNil(inquiryCount) ? model.inquiry : inquiryCount;
+  const total = isNil(inquiryCount) ? model.total : sumNullable([model.pending, inquiry, model.reviews]);
+  const totalForBar = Math.max(1, (model.pending || 0) + (inquiry || 0) + (model.reviews || 0));
   const pct = (v) => `${((v || 0) / totalForBar) * 100}%`;
   const parts = [
     {
@@ -749,7 +753,7 @@ function HeroTotal({ model, detailed, t }) {
       value: model.pending,
       note: t(`${NS}.spreadOverShops`, { count: model.shops.filter((x) => x.pending > 0).length }),
     },
-    { key: "inquiry", color: WARN, label: t(`${NS}.inquiries`), value: model.inquiry },
+    { key: "inquiry", color: WARN, label: t(`${NS}.inquiries`), value: inquiry },
     {
       key: "reviews",
       color: INFO,
@@ -769,8 +773,11 @@ function HeroTotal({ model, detailed, t }) {
         {t(`${NS}.openTotal`)}
       </span>
       <span className="flex items-baseline gap-1.5">
-        <span className="text-[42px] font-extrabold leading-[0.9] tabular-nums text-theme-900 dark:text-theme-50">
-          {fmtNullable(t, model.total)}
+        <span
+          data-testid="hero-total"
+          className="text-[42px] font-extrabold leading-[0.9] tabular-nums text-theme-900 dark:text-theme-50"
+        >
+          {fmtNullable(t, total)}
         </span>
         <span className="text-[13px] font-bold text-theme-600 dark:text-theme-300">{t(`${NS}.unit`)}</span>
       </span>
@@ -1186,7 +1193,12 @@ export default function Component({ service }) {
 
         {/* hero: the total, then the inquiries; without their list, the three tiles */}
         <section className={`grid grid-cols-1 @2xl:grid-cols-[340px_minmax(0,1fr)] ${cardCls}`}>
-          <HeroTotal model={model} detailed={Boolean(inquiries)} t={t} />
+          <HeroTotal
+            model={model}
+            inquiryCount={inquiries ? waitingWithUnread(inquiries, model.shops) : null}
+            detailed={Boolean(inquiries)}
+            t={t}
+          />
           {inquiries ? (
             <div className="flex min-w-0 flex-col justify-center p-4">
               <HeroInquiries model={inquiries} overdue={model.overdue} onOpenList={openList} t={t} />

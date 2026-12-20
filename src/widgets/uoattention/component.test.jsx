@@ -1062,14 +1062,17 @@ describe("widgets/uoattention/component", () => {
       render();
 
       expect(screen.queryAllByTestId("kpi-card")).toHaveLength(0);
-      // the bar's three parts, each with its count and the note its tile carried
+      // the bar's three parts, each with its count and the note its tile carried; the inquiries
+      // are the list's 3, not the snapshot's 1, so the total beside the panel is 0 + 3 + 9
+      expect(screen.getByTestId("hero-total")).toHaveTextContent("12");
+      expect(within(summary()).getByTestId("inquiries-waiting")).toHaveTextContent("3");
       expect(
         screen
           .getAllByTestId("hero-part")
           .map((el) => [el.dataset.part, el.nextSibling.textContent, el.nextSibling.nextSibling.textContent]),
       ).toEqual([
         ["pending", "0", "uoattention.spreadOverShops"],
-        ["inquiry", "1", ""],
+        ["inquiry", "3", ""],
         ["reviews", "9", "uoattention.reviewSplit"],
       ]);
       expect(screen.getAllByTestId("hero-part")[2]).toHaveTextContent("uoattention.reviewsRange");
@@ -1088,6 +1091,33 @@ describe("widgets/uoattention/component", () => {
         "normal",
         "warn",
       ]);
+    });
+
+    it("keeps in the total what the snapshot says of a shop the list could not read", () => {
+      const [first, second] = snapshot().shops;
+      mockData(
+        snapshot({ shops: [first, { ...second, shopName: "kurumu", unansweredInquiryCount: 4 }] }),
+        vi.fn(),
+        undefined,
+        {
+          data: openInquiries({
+            partial: true,
+            sources: [
+              { platform: "rakuten", shopName: "3911", status: "ready", lastError: null, waitingCount: 3 },
+              { platform: "rakuten", shopName: "kurumu", status: "error", lastError: "RMS_API_AUTH_FAILED" },
+            ],
+          }),
+          error: undefined,
+        },
+      );
+      render();
+
+      // the list's 3 and kurumu's 4 from its own front page, then the 9 reviews
+      expect(screen.getAllByTestId("hero-part")[1].nextSibling).toHaveTextContent("7");
+      expect(screen.getByTestId("hero-total")).toHaveTextContent("16");
+      // the panel counts what it can list, and names the shop it could not
+      expect(within(summary()).getByTestId("inquiries-waiting")).toHaveTextContent("3");
+      expect(within(summary()).getByTestId("inquiry-source-problems")).toHaveTextContent("kurumu");
     });
 
     it("shows an unknown overdue count as a dash, and no share while no Mercari inquiry waits", () => {

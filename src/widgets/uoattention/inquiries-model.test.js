@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { MERCARI_LOGO } from "../uorakutensales/platform-logos.mjs";
 
-import { TOPICS, buildInquiriesModel, toJSTShort, waitBucket, waitParts } from "./inquiries-model.mjs";
+import {
+  TOPICS,
+  buildInquiriesModel,
+  toJSTShort,
+  waitBucket,
+  waitParts,
+  waitingWithUnread,
+} from "./inquiries-model.mjs";
 
 // Synthetic only: invented numbers and messages, no real customer text.
 function inquiry(overrides = {}) {
@@ -138,7 +145,14 @@ describe("widgets/uoattention/inquiries-model", () => {
     expect(model.waitingCount).toBeNull();
     expect(model.waiting).toEqual([]);
     expect(model.sourceProblems).toEqual([
-      { key: "rakuten:3911", platform: "rakuten", shop: "3911", status: "error", error: "RMS_API_UNAVAILABLE" },
+      {
+        key: "rakuten:3911",
+        platform: "rakuten",
+        shop: "3911",
+        status: "error",
+        error: "RMS_API_UNAVAILABLE",
+        listed: false,
+      },
     ]);
   });
 
@@ -207,6 +221,46 @@ describe("widgets/uoattention/inquiries-model", () => {
 
     expect(model.mercariCount).toBe(2);
     expect(buildInquiriesModel(payload({ items: [inquiry({ id: "r-1" })] })).mercariCount).toBe(0);
+  });
+
+  it("adds what the snapshot says of the shops the list could not read, and of those alone", () => {
+    const sources = [
+      { platform: "rakuten", shopName: "3911", status: "ready", lastError: null, waitingCount: 2 },
+      // failed this time, but the rows of its last good read are still on the list
+      { platform: "rakuten", shopName: "0406", status: "stale", lastError: "HTTP 502", waitingCount: 1 },
+      // never read: nothing of it is on the list
+      {
+        platform: "rakuten",
+        shopName: "kurumu",
+        status: "error",
+        lastError: "RMS_API_AUTH_FAILED",
+        waitingCount: null,
+      },
+      { platform: "mercari", shopName: "3911", status: "not_ready", lastError: null, waitingCount: null },
+      { platform: "rakuten", shopName: "hagumi", status: "error", lastError: "boom", waitingCount: null },
+    ];
+    const model = buildInquiriesModel(payload({ partial: true, sources }));
+    const shops = [
+      { platform: "rakuten", name: "3911", inquiry: 50 },
+      { platform: "rakuten", name: "0406", inquiry: 7 },
+      { platform: "rakuten", name: "kurumu", inquiry: 4 },
+      { platform: "mercari", name: "3911", inquiry: 5 },
+      // unknown on the snapshot too: it adds nothing, and never a guess
+      { platform: "rakuten", name: "hagumi", inquiry: null },
+    ];
+
+    // the list's 3, kurumu's 4 and Mercari 3911's 5; not 楽天 3911's 50 nor 0406's 7
+    expect(waitingWithUnread(model, shops)).toBe(12);
+    expect(waitingWithUnread(model, [])).toBe(3);
+    // with every source read there is nothing to add
+    expect(waitingWithUnread(buildInquiriesModel(payload({ sources: [sources[0]] })), shops)).toBe(3);
+  });
+
+  it("has no count of its own to add to while the list's count is unknown", () => {
+    const model = buildInquiriesModel(payload({ summary: { ...payload().summary, waitingCount: null } }));
+
+    expect(waitingWithUnread(model, [{ platform: "rakuten", name: "3911", inquiry: 9 }])).toBeNull();
+    expect(waitingWithUnread(null, [])).toBeNull();
   });
 
   it("resolves shop logos like the review feed and gives Mercari its own mark", () => {
@@ -344,9 +398,17 @@ describe("widgets/uoattention/inquiries-model", () => {
       }),
     );
 
+    // a stale source still has the rows of its last good read on the list; kurumu has none
     expect(model.sourceProblems).toEqual([
-      { key: "rakuten:kurumu", platform: "rakuten", shop: "kurumu", status: "error", error: "RMS_API_AUTH_FAILED" },
-      { key: "mercari:hagumi", platform: "mercari", shop: "hagumi", status: "stale", error: null },
+      {
+        key: "rakuten:kurumu",
+        platform: "rakuten",
+        shop: "kurumu",
+        status: "error",
+        error: "RMS_API_AUTH_FAILED",
+        listed: false,
+      },
+      { key: "mercari:hagumi", platform: "mercari", shop: "hagumi", status: "stale", error: null, listed: true },
     ]);
     expect(buildInquiriesModel(payload({ sources: undefined })).sourceProblems).toEqual([]);
   });
