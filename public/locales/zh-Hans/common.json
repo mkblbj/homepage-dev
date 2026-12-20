@@ -1842,6 +1842,7 @@
         "account": "账号 {{n}}",
         "limit": "已用完",
         "needsCheck": "需检查",
+        "paused": "CPR 已停用",
         "resetAt": "{{time}} 重置",
         "recoversAt": "{{time}} 恢复",
         "thisWeek": "本周",

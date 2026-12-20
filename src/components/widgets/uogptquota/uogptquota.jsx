@@ -1,7 +1,7 @@
 import classNames from "classnames";
 import { useTranslation } from "next-i18next/pages";
 import { useEffect, useRef, useState } from "react";
-import { LuChevronDown, LuGauge, LuRefreshCw, LuTriangleAlert } from "react-icons/lu";
+import { LuChevronDown, LuCirclePause, LuGauge, LuRefreshCw, LuTriangleAlert } from "react-icons/lu";
 import useSWR from "swr";
 
 import {
@@ -137,7 +137,17 @@ function Strip({ data, error, open, onToggle, now, t, locale, timeZone }) {
                 key={index}
                 className="contents"
               >
-                <span className={classNames("truncate text-xs", TEXT.secondary)}>{accountName(account, index, t)}</span>
+                <span className={classNames("flex min-w-0 items-center gap-1 text-xs", TEXT.secondary)}>
+                  <span className="truncate">{accountName(account, index, t)}</span>
+                  {account.paused && (
+                    <LuCirclePause
+                      className={classNames("h-3 w-3 shrink-0", TEXT.muted)}
+                      role="img"
+                      aria-label={t("uogptquota.paused")}
+                      title={t("uogptquota.paused")}
+                    />
+                  )}
+                </span>
                 <Bar account={account} stale={stale} className="h-1.5" />
                 <span className={classNames("text-right text-[13px] font-semibold tabular-nums", tone.text)}>
                   {percentLabel(account, t)}
@@ -293,6 +303,17 @@ function Detail({ data, error, isValidating, onRefresh, now, t, locale, timeZone
                       )}
                     >
                       {account.plan}
+                    </span>
+                  )}
+                  {account.paused && (
+                    <span
+                      className={classNames(
+                        "flex items-center gap-1 rounded-full bg-theme-400/20 dark:bg-white/10 px-[7px] py-px text-[10.5px]",
+                        TEXT.secondary,
+                      )}
+                    >
+                      <LuCirclePause className="h-3 w-3" aria-hidden="true" />
+                      {t("uogptquota.paused")}
                     </span>
                   )}
                 </span>

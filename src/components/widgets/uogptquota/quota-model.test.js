@@ -110,6 +110,13 @@ describe("selectAccounts", () => {
     expect(selectAccounts([main, other, apiKey], ["0406"]).map((a) => a.id)).toEqual(["a"]);
     expect(selectAccounts([main, other, apiKey]).map((a) => a.id)).toEqual(["a", "b"]);
   });
+
+  it("keeps an account switched off in CPR when the filter names it, and only then", () => {
+    const paused = account({ id: "a", name: "0406", enabled: false, status: "disabled" });
+    const live = account({ id: "b", name: "uotemu" });
+    expect(selectAccounts([paused, live], ["0406", "uotemu"]).map((a) => a.id)).toEqual(["a", "b"]);
+    expect(selectAccounts([paused, live]).map((a) => a.id)).toEqual(["b"]);
+  });
 });
 
 describe("usdFromCosts", () => {
@@ -143,8 +150,17 @@ describe("buildQuotaSummary", () => {
         limitReached: false,
         resetAt: "2026-12-01T22:00:28.000Z",
         status: "ok",
+        paused: false,
       },
     ]);
+  });
+
+  it("marks a named account that CPR has switched off, and still counts its week", () => {
+    const paused = account({ name: "0406", enabled: false, status: "disabled" });
+    const summary = buildQuotaSummary({ accounts: [paused], accountFilter: ["0406"], now });
+    expect(summary.accounts).toHaveLength(1);
+    expect(summary.accounts[0]).toMatchObject({ name: "0406", paused: true, usedPercent: 58 });
+    expect(summary.week.totalTokens).toBe(1000);
   });
 
   it("sums this week's tokens and cost across accounts and skips disabled ones", () => {

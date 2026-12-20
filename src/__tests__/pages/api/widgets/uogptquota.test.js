@@ -112,6 +112,7 @@ describe("pages/api/widgets/uogptquota", () => {
         limitReached: false,
         resetAt: "2026-12-01T22:00:28.000Z",
         status: "ok",
+        paused: false,
       },
     ]);
     expect(res.body.week).toMatchObject({ totalTokens: 1000, costUsd: 2.5, forecastTokens: 3000, forecastUsd: 7.5 });

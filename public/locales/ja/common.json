@@ -1856,6 +1856,7 @@
         "account": "アカウント {{n}}",
         "limit": "上限",
         "needsCheck": "要確認",
+        "paused": "CPR 停止中",
         "resetAt": "リセット {{time}}",
         "recoversAt": "{{time}} に回復",
         "thisWeek": "今週",

@@ -96,9 +96,14 @@ export function matchesAccountFilter(account, filter) {
   return terms.some((term) => term === name || (email !== "" && email.includes(term)));
 }
 
+// Without a filter only accounts CPR is using are shown. An account the filter names is shown
+// even while it is switched off in CPR: its quota is still real, and the card says it is paused.
 export function selectAccounts(items, filter) {
-  return (Array.isArray(items) ? items : []).filter(
-    (account) => isQuotaAccount(account) && matchesAccountFilter(account, filter),
+  const named = filterTerms(filter).length > 0;
+  return (Array.isArray(items) ? items : []).filter((account) =>
+    named
+      ? Boolean(account) && account.capabilities?.quota !== false && matchesAccountFilter(account, filter)
+      : isQuotaAccount(account),
   );
 }
 
@@ -120,6 +125,7 @@ function accountView(account, timezoneOffset) {
     limitReached,
     resetAt: window ? parseCprDisplayTime(window.resetAtDisplay, timezoneOffset) : null,
     status: account?.status === "error" ? "error" : "ok",
+    paused: !isActiveAccount(account),
   };
 }
 
@@ -129,10 +135,19 @@ function accountView(account, timezoneOffset) {
  * @param {object} input.forecasts    accountId -> data of GET /api/admin/accounts/quota-forecast (or null)
  * @param {object} input.profiles     accountId -> data of GET /api/admin/accounts/personal-info (or null)
  * @param {object|null} input.cost    data of GET /api/admin/usage/insights/diagnostics?dimension=account (or null)
+ * @param {string[]|string} [input.accountFilter]  widgets.yaml `accounts`, see matchesAccountFilter
  * @param {Date} input.now
  */
-export function buildQuotaSummary({ accounts, forecasts = {}, profiles = {}, cost = null, now, timezoneOffset }) {
-  const active = (Array.isArray(accounts) ? accounts : []).filter(isQuotaAccount);
+export function buildQuotaSummary({
+  accounts,
+  accountFilter,
+  forecasts = {},
+  profiles = {},
+  cost = null,
+  now,
+  timezoneOffset,
+}) {
+  const active = selectAccounts(accounts, accountFilter);
 
   const usages = active.map(weeklyUsage);
   const weekCost = sumOf(usages.map((u) => usdFromCosts(u.costs)));
