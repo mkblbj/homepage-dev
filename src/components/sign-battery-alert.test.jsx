@@ -45,6 +45,12 @@ describe("components/sign-battery-alert", () => {
     expect(options.refreshInterval).toBeLessThanOrEqual(60 * 1000);
   });
 
+  it("keeps asking while the homepage sits in a background tab, so the tab title can warn", () => {
+    show({ alerts: [] });
+
+    expect(useSWR.mock.calls[0][1].refreshWhenHidden).toBe(true);
+  });
+
   it("shows nothing when there is nothing to warn about, or nothing is known", () => {
     for (const data of [undefined, null, {}, { alerts: [] }, { error: "Host validation failed" }]) {
       expect(show(data)).toBeNull();
