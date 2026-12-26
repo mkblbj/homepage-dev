@@ -86,7 +86,8 @@ function BatteryIcon({ kind, percent, className }) {
 export default function SignBatteryAlert() {
   const { t } = useTranslation();
   const { settings } = useContext(SettingsContext) ?? {};
-  const { data } = useSWR("/api/uosign/status", { refreshInterval: REFRESH_MS });
+  // 主页常被放在后台标签页里：那时也要照常去问，标签页标题才来得及变。
+  const { data } = useSWR("/api/uosign/status", { refreshInterval: REFRESH_MS, refreshWhenHidden: true });
   const [mounted, setMounted] = useState(false);
   const [height, setHeight] = useState(0);
   const [acks, setAcks] = useState({});
