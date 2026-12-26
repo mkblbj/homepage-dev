@@ -1875,5 +1875,22 @@
         "totalCostSince": "CPR 记录 · {{date}} 起",
         "totalCostSource": "CPR 记录",
         "costNote": "费用是按 API 单价折算的参考值，不是订阅账单。"
+    },
+    "uosign": {
+        "name": "签到牌",
+        "low": "电量不多了，请插上充电线。",
+        "critical": "马上要没电了，请立刻插上充电线。",
+        "empty": "已经没电了，请插上充电线。",
+        "lost": "可能已经没电了，请插上充电线。",
+        "remaining": "剩余 {{percent}}%",
+        "lastReport": "最后上报 {{time}}",
+        "tabTitle": "请给{{name}}充电",
+        "dialog": {
+            "critical": "{{name}}马上要没电了",
+            "empty": "{{name}}已经没电了",
+            "lost": "{{name}}可能已经没电了",
+            "action": "请插上充电线。",
+            "confirm": "知道了"
+        }
     }
 }

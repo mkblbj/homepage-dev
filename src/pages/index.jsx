@@ -5,6 +5,7 @@ import BookmarksGroup from "components/bookmarks/group";
 import ErrorBoundary from "components/errorboundry";
 import QuickLaunch from "components/quicklaunch";
 import ServicesGroup from "components/services/group";
+import SignBatteryAlert from "components/sign-battery-alert";
 import Tab, { slugifyAndEncode } from "components/tab";
 import Revalidate from "components/toggles/revalidate";
 import Widget from "components/widgets/widget";
@@ -451,6 +452,7 @@ function Home({ initialSettings }) {
 
       <Script src="/api/config/custom.js" />
 
+      <SignBatteryAlert />
       <AnnouncementBanner announcement={announcements} />
 
       <div
