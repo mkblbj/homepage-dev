@@ -1,0 +1,258 @@
+.sign-battery-alert {
+  --sign-ink: oklch(32% 0.07 70);
+  --sign-surface: oklch(95% 0.07 92);
+  --sign-edge: oklch(84% 0.1 88);
+  --sign-tag: oklch(80% 0.15 85);
+  --sign-tag-ink: oklch(27% 0.06 70);
+
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-height: 40px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  color: var(--sign-ink);
+  background: var(--sign-surface);
+  border-bottom: 1px solid var(--sign-edge);
+}
+
+.sign-battery-alert--critical {
+  --sign-ink: oklch(36% 0.13 27);
+  --sign-surface: oklch(94% 0.045 25);
+  --sign-edge: oklch(82% 0.1 25);
+  --sign-tag: oklch(55% 0.21 27);
+  --sign-tag-ink: oklch(98% 0.01 25);
+}
+
+.sign-battery-alert--empty,
+.sign-battery-alert--lost {
+  --sign-ink: oklch(98% 0.01 25);
+  --sign-surface: oklch(52% 0.2 27);
+  --sign-edge: oklch(42% 0.17 27);
+  --sign-tag: oklch(40% 0.16 27);
+  --sign-tag-ink: oklch(98% 0.01 25);
+}
+
+/* 快没电 / 已没电 / 可能已没电：整条加高加大 */
+.sign-battery-alert--critical,
+.sign-battery-alert--empty,
+.sign-battery-alert--lost {
+  min-height: 56px;
+  font-size: 17px;
+}
+
+.sign-battery-alert--critical .sign-battery-alert__tag,
+.sign-battery-alert--empty .sign-battery-alert__tag,
+.sign-battery-alert--lost .sign-battery-alert__tag {
+  gap: 10px;
+  padding: 0 18px;
+  font-size: 16px;
+}
+
+.sign-battery-alert--critical .sign-battery-alert__icon,
+.sign-battery-alert--empty .sign-battery-alert__icon,
+.sign-battery-alert--lost .sign-battery-alert__icon {
+  width: 34px;
+  height: 20px;
+}
+
+.sign-battery-alert__tag {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--sign-tag-ink);
+  white-space: nowrap;
+  background: var(--sign-tag);
+}
+
+.sign-battery-alert__icon {
+  flex-shrink: 0;
+  width: 26px;
+  height: 15px;
+}
+
+.sign-battery-alert--critical .sign-battery-alert__icon {
+  animation: sign-battery-alert-blink 1.2s ease-in-out infinite;
+}
+
+.sign-battery-alert__text {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.sign-battery-alert__meta {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 14px;
+  padding: 0 16px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+/* 画面中间的确认框 */
+.sign-battery-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  background: oklch(18% 0.02 260 / 0.62);
+  backdrop-filter: blur(3px);
+  animation: sign-battery-dialog-fade 0.2s ease-out;
+}
+
+.sign-battery-dialog__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 520px);
+  padding: 36px 36px 28px;
+  color: oklch(27% 0.03 30);
+  text-align: center;
+  background: oklch(99% 0.004 60);
+  border-top: 8px solid oklch(55% 0.21 27);
+  border-radius: 14px;
+  box-shadow: 0 24px 70px oklch(10% 0.02 260 / 0.55);
+  animation: sign-battery-dialog-rise 0.25s ease-out;
+}
+
+.sign-battery-dialog__icon {
+  width: 92px;
+  height: 53px;
+  color: oklch(55% 0.21 27);
+}
+
+.sign-battery-dialog__title {
+  margin: 22px 0 0;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.4;
+  color: oklch(36% 0.14 27);
+}
+
+.sign-battery-dialog__text {
+  margin: 10px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.sign-battery-dialog__meta {
+  display: flex;
+  gap: 16px;
+  margin: 12px 0 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: oklch(50% 0.03 30);
+}
+
+.sign-battery-dialog__confirm {
+  width: 100%;
+  margin-top: 26px;
+  padding: 14px 20px;
+  font-size: 17px;
+  font-weight: 700;
+  color: oklch(98% 0.01 25);
+  cursor: pointer;
+  background: oklch(52% 0.2 27);
+  border: none;
+  border-radius: 10px;
+  transition: background 0.15s;
+}
+
+.sign-battery-dialog__confirm:hover {
+  background: oklch(46% 0.19 27);
+}
+
+.sign-battery-dialog__confirm:focus-visible {
+  outline: 3px solid oklch(70% 0.15 27);
+  outline-offset: 2px;
+}
+
+@keyframes sign-battery-dialog-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sign-battery-dialog-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
+@keyframes sign-battery-alert-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (max-width: 640px) {
+  .sign-battery-alert,
+  .sign-battery-alert--critical,
+  .sign-battery-alert--empty,
+  .sign-battery-alert--lost {
+    font-size: 13px;
+  }
+
+  .sign-battery-dialog__card {
+    padding: 28px 22px 22px;
+  }
+
+  .sign-battery-dialog__title {
+    font-size: 20px;
+  }
+
+  .sign-battery-alert__tag {
+    padding: 0 10px;
+  }
+
+  .sign-battery-alert__text {
+    padding: 8px 10px;
+  }
+
+  .sign-battery-alert__meta {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 0;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sign-battery-alert--critical .sign-battery-alert__icon,
+  .sign-battery-dialog,
+  .sign-battery-dialog__card {
+    animation: none;
+  }
+}

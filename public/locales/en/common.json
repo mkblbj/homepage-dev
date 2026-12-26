@@ -1889,5 +1889,22 @@
         "totalCostSince": "CPR records · since {{date}}",
         "totalCostSource": "CPR records",
         "costNote": "Costs are estimates at API prices, not the subscription bill."
+    },
+    "uosign": {
+        "name": "Attendance sign",
+        "low": "The battery is running low. Please plug in the charging cable.",
+        "critical": "The battery is about to run out. Please plug in the charging cable now.",
+        "empty": "The battery has run out. Please plug in the charging cable.",
+        "lost": "The battery may have run out. Please plug in the charging cable.",
+        "remaining": "{{percent}}% left",
+        "lastReport": "Last heard {{time}}",
+        "tabTitle": "Charge the {{name}}",
+        "dialog": {
+            "critical": "The {{name}} battery is about to run out",
+            "empty": "The {{name}} battery has run out",
+            "lost": "The {{name}} battery may have run out",
+            "action": "Please plug in the charging cable.",
+            "confirm": "Got it"
+        }
     }
 }

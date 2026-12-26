@@ -1,6 +1,7 @@
 .announcement-banner {
   position: fixed;
-  top: 0;
+  /* 打刻ボード的电量警示出现时排在它下面 */
+  top: var(--uosign-alert-height, 0px);
   right: 0;
   left: 0;
   z-index: 9999;
