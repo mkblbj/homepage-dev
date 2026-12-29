@@ -152,6 +152,7 @@ import uoperformance from "./uoperformance/widget";
 import uoprinters from "./uoprinters/widget";
 import uorakutensales from "./uorakutensales/widget";
 import uoshippingdashboard from "./uoshippingdashboard/widget";
+import uosign from "./uosign/widget";
 import uovacuum from "./uovacuum/widget";
 import uptimekuma from "./uptimekuma/widget";
 import uptimerobot from "./uptimerobot/widget";
@@ -322,6 +323,7 @@ const widgets = {
   uoprinters,
   uorakutensales,
   uoshippingdashboard,
+  uosign,
   uovacuum,
   unifi,
   unifi_console: unifi,
