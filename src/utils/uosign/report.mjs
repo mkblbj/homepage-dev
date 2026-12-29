@@ -1,10 +1,10 @@
-// 签到牌（门口的打刻ボード）每分钟报一次电量。这里只做两件事：
-// 判断一条上报合不合格，以及一条保存下来的记录现在该不该提醒。
+// 签到牌（门口的打刻ボード）每分钟报一次电量。这里做三件事：
+// 判断一条上报合不合格，一条保存下来的记录现在该不该提醒，以及小组件上该显示成什么样。
 
 export const SIGN_LEVELS = ["ok", "low", "critical", "empty", "none"];
 export const SIGN_STATES = ["awake", "night_sleep", "manual_sleep", "empty_sleep"];
 
-const DEVICE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+export const DEVICE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 // 牌子承诺的"最迟多久再报"不该超过一周；再长就等于永远不会被判成失联。
 const MAX_NEXT_REPORT_S = 7 * 24 * 60 * 60;
 
@@ -97,4 +97,31 @@ export function signAlertsFrom(devices, nowMs) {
     .map((record) => signAlertFor(record, nowMs))
     .filter(Boolean)
     .sort((a, b) => SEVERITY[b.kind] - SEVERITY[a.kind] || a.device.localeCompare(b.device));
+}
+
+// 小组件用：这台牌子现在的样子。不含电压，也不含"下次什么时候报"。
+//   kind  : 和警示条用同一个判断（low / critical / empty / lost），没有提醒时为 null
+//   quiet : 过了牌子自己承诺的时间还没再报。电量正常时也会如实标出来，
+//           但它只表示"好一阵没消息"，不等于没电 —— 警示条不会因此提醒。
+export function signStatusFor(record, nowMs) {
+  if (!record) return null;
+
+  const promised = record.next_report_s;
+  return {
+    device: record.device,
+    level: record.level,
+    percent: record.percent,
+    state: record.state,
+    lastReportAt: record.receivedAt,
+    kind: signAlertFor(record, nowMs)?.kind ?? null,
+    quiet: promised !== null && nowMs - Date.parse(record.receivedAt) > promised * 1000,
+  };
+}
+
+// 所有设备现在的样子，按设备名排。
+export function signStatusesFrom(devices, nowMs) {
+  return Object.values(devices || {})
+    .map((record) => signStatusFor(record, nowMs))
+    .filter(Boolean)
+    .sort((a, b) => a.device.localeCompare(b.device));
 }

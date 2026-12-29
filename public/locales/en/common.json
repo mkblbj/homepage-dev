@@ -1905,6 +1905,22 @@
             "lost": "The {{name}} battery may have run out",
             "action": "Please plug in the charging cable.",
             "confirm": "Got it"
+        },
+        "widget": {
+            "state": {
+                "awake": "Running",
+                "nightSleep": "Night sleep",
+                "manualSleep": "Sleeping",
+                "low": "Please charge",
+                "critical": "Charge now",
+                "empty": "Battery empty",
+                "lost": "Battery may be empty",
+                "none": "No battery",
+                "quiet": "No signal",
+                "never": "No report yet",
+                "unavailable": "Status unavailable"
+            },
+            "trend": "Battery over the last 7 days"
         }
     }
 }

@@ -1891,6 +1891,22 @@
             "lost": "{{name}}可能已经没电了",
             "action": "请插上充电线。",
             "confirm": "知道了"
+        },
+        "widget": {
+            "state": {
+                "awake": "运行中",
+                "nightSleep": "夜间休眠中",
+                "manualSleep": "休眠中",
+                "low": "请充电",
+                "critical": "请立即充电",
+                "empty": "电池已耗尽",
+                "lost": "可能已没电",
+                "none": "未装电池",
+                "quiet": "无通信",
+                "never": "尚未收到上报",
+                "unavailable": "无法获取状态"
+            },
+            "trend": "最近 7 天的电量"
         }
     }
 }
