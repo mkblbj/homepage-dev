@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isSignAlerting, normalizeSignRecord, normalizeSignReport, signAlertFor, signAlertsFrom } from "./report.mjs";
+import {
+  isSignAlerting,
+  normalizeSignRecord,
+  normalizeSignReport,
+  signAlertFor,
+  signAlertsFrom,
+  signStatusFor,
+  signStatusesFrom,
+} from "./report.mjs";
 
 const awake = {
   device: "uo-2f-door",
@@ -140,4 +148,57 @@ test("several signs: the most serious first", () => {
     alerts.map((alert) => `${alert.device}:${alert.kind}`),
     ["b:empty", "d:critical", "a:low"],
   );
+});
+
+test("the card gets the battery, the state and the last report, but never the voltage", () => {
+  assert.deepEqual(signStatusFor(at({}), minutes(1)), {
+    device: "uo-2f-door",
+    level: "ok",
+    percent: 37,
+    state: "awake",
+    lastReportAt: new Date(T0).toISOString(),
+    kind: null,
+    quiet: false,
+  });
+  assert.equal(signStatusFor(null, T0), null);
+});
+
+test("the card and the strip agree on what is a warning", () => {
+  assert.equal(signStatusFor(at({ level: "low", percent: 18 }), minutes(1)).kind, "low");
+  assert.equal(signStatusFor(at({ level: "critical", percent: 7 }), minutes(1)).kind, "critical");
+  assert.equal(signStatusFor(at({ level: "low", percent: 18 }), minutes(4)).kind, "lost");
+  assert.equal(
+    signStatusFor(at({ level: "empty", percent: 1, state: "empty_sleep", next_report_s: null }), T0).kind,
+    "empty",
+  );
+});
+
+test("a healthy sign that went silent is marked quiet, which is not a warning", () => {
+  const status = signStatusFor(at({}), minutes(4));
+  assert.equal(status.quiet, true);
+  assert.equal(status.kind, null);
+  assert.equal(signStatusFor(at({}), minutes(3)).quiet, false);
+});
+
+test("sleep is not silence: night sleep is quiet only after its promised morning, manual sleep never", () => {
+  const night = at({ state: "night_sleep", next_report_s: 10 * 60 * 60 });
+  assert.equal(signStatusFor(night, minutes(9 * 60)).quiet, false);
+  assert.equal(signStatusFor(night, minutes(10 * 60 + 1)).quiet, true);
+  assert.equal(signStatusFor(at({ state: "manual_sleep", next_report_s: null }), minutes(60 * 24 * 3)).quiet, false);
+});
+
+test("several signs on the card: by name, healthy ones included", () => {
+  const devices = {
+    b: at({ device: "b", level: "low", percent: 18 }),
+    a: at({ device: "a" }),
+  };
+  assert.deepEqual(
+    signStatusesFrom(devices, minutes(1)).map((status) => [status.device, status.kind]),
+    [
+      ["a", null],
+      ["b", "low"],
+    ],
+  );
+  assert.deepEqual(signStatusesFrom({}, T0), []);
+  assert.deepEqual(signStatusesFrom(undefined, T0), []);
 });
